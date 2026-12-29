@@ -32,7 +32,7 @@ public sealed class AudioSession : IDisposable
     private Thread? _thread;
     private volatile bool _stopRequested;
     private volatile bool _disposed;
-    private volatile int _state = (int)SessionState.Stopped;
+    private readonly SessionStateGate _state = new();
     private volatile int _volumeMode;
     private volatile Generation? _generation;
     private volatile string? _lastError;
@@ -105,7 +105,7 @@ public sealed class AudioSession : IDisposable
 
     public string SourceDeviceId { get; }
 
-    public SessionState State => (SessionState)_state;
+    public SessionState State => _state.Current;
 
     /// <summary>The outputs as given to the constructor.</summary>
     public IReadOnlyList<OutputSpec> Outputs => _requestedOutputs;
@@ -306,12 +306,10 @@ public sealed class AudioSession : IDisposable
 
     private void SetState(SessionState state)
     {
-        if (_state == (int)state)
-        {
-            return;
-        }
-        _state = (int)state;
-        _events.Post(() => StateChanged?.Invoke(this, new SessionStateChangedEventArgs(state)));
+        // The gate drops changes that arrive too late (Stopping after the capture thread has already
+        // reported Stopped, for one), and the event is queued inside it so that events keep the order
+        // of the changes.
+        _state.TryMove(state, applied => _events.Post(() => StateChanged?.Invoke(this, new SessionStateChangedEventArgs(applied))));
     }
 
     private void OnDeviceChange(DeviceChangeKind kind, string? deviceId)
