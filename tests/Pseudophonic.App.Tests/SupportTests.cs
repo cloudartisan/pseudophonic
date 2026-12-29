@@ -9,7 +9,7 @@ public class AppSettingsTests
     [Fact]
     public void RoundTrips()
     {
-        var settings = new AppSettings { SetupComplete = true, Enabled = false, VolumeMode = VolumeMode.AlreadyApplied };
+        var settings = new AppSettings { SetupComplete = true, Enabled = false, VolumeMode = VolumeMode.AlreadyApplied, HideCableReminder = true };
         Assert.Equal(settings, AppSettingsStore.Deserialise(AppSettingsStore.Serialise(settings)));
     }
 
@@ -20,6 +20,23 @@ public class AppSettingsTests
         Assert.True(settings.SetupComplete);
         Assert.True(settings.Enabled);
         Assert.Equal(VolumeMode.Auto, settings.VolumeMode);
+        Assert.False(settings.HideCableReminder);
+    }
+
+    [Fact]
+    public void CableReminderOnlyWhenWindowsPlaysIntoTheCableAndNotHidden()
+    {
+        Assert.True(CableReminder.ShouldShow(new AppSettings(), Devices.ThreeMonitorRig(), null));
+        Assert.False(CableReminder.ShouldShow(new AppSettings { HideCableReminder = true }, Devices.ThreeMonitorRig(), null));
+
+        // Windows plays to the headphones: switching Pseudophonic off silences nothing.
+        List<AudioEndpointInfo> elsewhere = [Devices.Cable(isDefault: false), Devices.Monitor("{m1}"), Devices.Headphones(isDefault: true)];
+        Assert.False(CableReminder.ShouldShow(new AppSettings(), elsewhere, null));
+
+        // No cable, or a source the user chose that is not a cable.
+        Assert.False(CableReminder.ShouldShow(new AppSettings(), [Devices.Headphones(isDefault: true)], null));
+        Assert.False(CableReminder.ShouldShow(new AppSettings(), [Devices.Headphones(isDefault: true)], "{phones}"));
+        Assert.False(string.IsNullOrWhiteSpace(CableReminder.Text));
     }
 
     [Fact]

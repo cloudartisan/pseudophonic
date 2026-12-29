@@ -19,6 +19,12 @@ public sealed record AppSettings
 
     /// <summary>How the Windows volume of the source device is treated. Set by the volume check.</summary>
     public VolumeMode VolumeMode { get; init; } = VolumeMode.Auto;
+
+    /// <summary>
+    /// True once the user has ticked "Do not show this again" on the reminder that Windows still plays
+    /// into VB-CABLE after Pseudophonic is switched off or closed.
+    /// </summary>
+    public bool HideCableReminder { get; init; }
 }
 
 /// <summary>Where Pseudophonic keeps its files.</summary>
@@ -50,6 +56,7 @@ public static class AppSettingsStore
             SetupComplete = settings.SetupComplete,
             Enabled = settings.Enabled,
             VolumeMode = settings.VolumeMode.ToString(),
+            HideCableReminder = settings.HideCableReminder,
         };
         return JsonSerializer.Serialize(file, AppSettingsJsonContext.Default.AppSettingsFile);
     }
@@ -66,6 +73,7 @@ public static class AppSettingsStore
             VolumeMode = Enum.TryParse(file.VolumeMode, ignoreCase: true, out VolumeMode mode) && Enum.IsDefined(mode)
                 ? mode
                 : VolumeMode.Auto,
+            HideCableReminder = file.HideCableReminder,
         };
     }
 
@@ -110,6 +118,8 @@ internal sealed class AppSettingsFile
     public bool Enabled { get; set; } = true;
 
     public string? VolumeMode { get; set; } = "Auto";
+
+    public bool HideCableReminder { get; set; }
 }
 
 [JsonSourceGenerationOptions(

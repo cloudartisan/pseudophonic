@@ -123,3 +123,28 @@ public static class SetupChecks
             loopback);
     }
 }
+
+/// <summary>
+/// The reminder shown when the user switches Pseudophonic off or closes it while Windows still plays
+/// into VB-CABLE: from then on nothing is heard, and nothing else says why.
+/// </summary>
+public static class CableReminder
+{
+    public const string Text =
+        "Windows is still sending its sound to VB-CABLE. With Pseudophonic off, you will hear nothing.\n\n" +
+        "To get sound back, open the Windows sound settings and pick your speakers or headphones.";
+
+    /// <summary>True when the reminder applies and the user has not asked for it to stay away.</summary>
+    public static bool ShouldShow(AppSettings settings, IReadOnlyList<AudioEndpointInfo> endpoints, string? configuredSourceId)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        ArgumentNullException.ThrowIfNull(endpoints);
+        if (settings.HideCableReminder)
+        {
+            return false;
+        }
+
+        CableCheck check = SetupChecks.Evaluate(endpoints, configuredSourceId);
+        return check.Cable is { IsVirtualCable: true } && check.CableIsDefault;
+    }
+}

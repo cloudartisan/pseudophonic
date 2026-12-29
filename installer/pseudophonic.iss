@@ -421,6 +421,22 @@ begin
     EnableVbCableLoopback;
 end;
 
+// Windows goes on sending its sound to VB-CABLE after Pseudophonic has gone, and
+// then nothing is heard. Say so once, at the end of an interactive uninstall.
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
+var
+  ResultCode: Integer;
+begin
+  if (CurUninstallStep <> usPostUninstall) or UninstallSilent or (not IsVbCableInstalled) then
+    Exit;
+  if MsgBox(
+    'Pseudophonic has been removed, but VB-CABLE is still installed.' + #13#10 + #13#10 +
+    'If Windows is still sending its sound to VB-CABLE, you will hear nothing until you ' +
+    'choose your speakers or headphones again in the Windows sound settings.' + #13#10 + #13#10 +
+    'Open the Windows sound settings now?', mbConfirmation, MB_YESNO) = IDYES then
+    Exec(ExpandConstant('{sys}\control.exe'), 'mmsys.cpl', '', SW_SHOWNORMAL, ewNoWait, ResultCode);
+end;
+
 // VB-Audio states that a restart is needed to finish installing the driver.
 function NeedRestart: Boolean;
 begin

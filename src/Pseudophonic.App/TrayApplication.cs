@@ -34,6 +34,7 @@ internal sealed class TrayApplication : ApplicationContext, IAppHost
     private AppSettings _settings;
     private WizardForm? _wizard;
     private SettingsForm? _settingsForm;
+    private CableReminderForm? _reminder;
     private bool _previewing;
     private bool _shutDown;
     private DateTime _lastErrorBalloon = DateTime.MinValue;
@@ -275,6 +276,7 @@ internal sealed class TrayApplication : ApplicationContext, IAppHost
         _notifyIcon.Visible = false;
         try
         {
+            _reminder?.Close();
             _wizard?.Close();
             _settingsForm?.CloseWithoutAsking();
         }
@@ -328,7 +330,7 @@ internal sealed class TrayApplication : ApplicationContext, IAppHost
     private ContextMenuStrip BuildMenu()
     {
         var menu = new ContextMenuStrip();
-        _enableItem.Click += (_, _) => SetEnabled(!_settings.Enabled);
+        _enableItem.Click += (_, _) => ToggleEnabledFromMenu();
         _settingsItem.Click += (_, _) => ShowSettings();
         _wizardItem.Click += (_, _) => ShowWizard();
         _autostartItem.Click += (_, _) => ToggleAutostart();
@@ -336,7 +338,7 @@ internal sealed class TrayApplication : ApplicationContext, IAppHost
         var diagnostics = new ToolStripMenuItem("Save &diagnostics log...");
         diagnostics.Click += (_, _) => SaveDiagnostics(null);
         var exit = new ToolStripMenuItem("E&xit");
-        exit.Click += (_, _) => Quit();
+        exit.Click += (_, _) => ExitFromMenu();
 
         foreach (string name in Presets.All.Select(p => p.Name).Append(Presets.Custom))
         {
@@ -395,6 +397,71 @@ internal sealed class TrayApplication : ApplicationContext, IAppHost
         if (!Commit(_config, _settings with { Enabled = enabled }, out string? error))
         {
             Balloon($"That could not be saved: {error}");
+        }
+    }
+
+    private void ToggleEnabledFromMenu()
+    {
+        bool enable = !_settings.Enabled;
+        SetEnabled(enable);
+        if (!enable && !_settings.Enabled)
+        {
+            ShowCableReminder();
+        }
+    }
+
+    /// <summary>
+    /// The user chose Exit. Only this path shows the reminder: a close asked for by Windows or by the
+    /// installer goes straight to <see cref="Quit"/> and is never held up by a message.
+    /// </summary>
+    private void ExitFromMenu()
+    {
+        ShowCableReminder();
+        Quit();
+    }
+
+    /// <summary>
+    /// Tells the user, once per click and only when it applies, that Windows still plays into VB-CABLE.
+    /// Returns when the message has been closed.
+    /// </summary>
+    private void ShowCableReminder()
+    {
+        if (_shutDown || _reminder != null || !CableReminder.ShouldShow(_settings, ReadEndpoints(), _config.SourceDeviceId))
+        {
+            return;
+        }
+
+        bool hide;
+        using (var form = new CableReminderForm())
+        {
+            _reminder = form;
+            try
+            {
+                form.ShowDialog();
+                hide = form.DoNotShowAgain;
+            }
+            finally
+            {
+                _reminder = null;
+            }
+        }
+
+        if (!hide || _shutDown)
+        {
+            return;
+        }
+
+        // Only the settings file changes. The audio session is not touched.
+        AppSettings settings = _settings with { HideCableReminder = true };
+        try
+        {
+            AppSettingsStore.Save(_paths.SettingsPath, settings);
+            _settings = settings;
+            ConfigChanged?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or System.Security.SecurityException)
+        {
+            _log.Warn($"Could not save the settings: {ex.Message}");
         }
     }
 
