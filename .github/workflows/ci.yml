@@ -126,7 +126,7 @@ jobs:
       matrix:
         include:
           - group: devices
-            only: structs,enumeration,volumes,tone,experiments
+            only: structs,enumeration,volumes,tone,cable-loopback,experiments
           - group: session
             only: volumes,session,volume
           - group: surround
@@ -154,6 +154,12 @@ jobs:
         if: ${{ !cancelled() }}
         timeout-minutes: 8
         run: ./tools/ci/Install-VBCable.ps1
+
+      # The installer decides whether VB-CABLE is present from registry names. This
+      # checks them against a machine that really has the driver.
+      - name: Check the names the installer uses to detect VB-CABLE
+        if: ${{ !cancelled() && steps.vbcable.outcome == 'success' }}
+        run: ./tools/ci/Test-VBCableDetection.ps1
 
       - name: Wait for audio endpoints and list them
         id: endpoints
@@ -216,6 +222,13 @@ jobs:
           if ($diagnoseCode -ne 0) { throw "--diagnose exited with code $diagnoseCode." }
           if (-not (Test-Path -LiteralPath $report) -or (Get-Item -LiteralPath $report).Length -eq 0) { throw '--diagnose did not write its report.' }
           if (-not ($devices -join "`n").Contains('Scream')) { throw '--list-devices did not list the Scream devices.' }
+
+      # TEMPORARY EXPERIMENT. Remove once the answer is known.
+      - name: 'Experiment: does the VB-CABLE loopback registry value matter?'
+        if: ${{ !cancelled() && matrix.group == 'devices' }}
+        continue-on-error: true
+        timeout-minutes: 6
+        run: ./tools/ci/Experiment-LoopbackValue.ps1 -Runner tests/Pseudophonic.Integration/bin/Release/net10.0-windows/Pseudophonic.Integration.exe -OutDir artifacts/integration/loopback-experiment
 
       - name: Upload diagnostics and captured audio
         if: ${{ !cancelled() }}
