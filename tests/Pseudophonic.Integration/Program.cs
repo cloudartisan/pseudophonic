@@ -25,6 +25,7 @@ internal static class Program
         new("enumeration", "2. Enumeration and cable detection", 90, BasicChecks.Enumeration),
         new("volumes", "Set-up: endpoint volumes", 60, BasicChecks.PrepareVolumes),
         new("tone", "3. Test tone and loopback probe", 90, BasicChecks.ToneAndProbe),
+        new("cable-loopback", "3b. VB-CABLE loopback", 60, BasicChecks.CableLoopback),
         new("experiments", "Experiments: keep-alive and Initialize", 120, BasicChecks.Experiments),
         new("session", "4-6. Stereo session", 240, c => SessionChecks.Scenario(c, surround: false)),
         new("volume", "7. Volume and mute", 180, SessionChecks.Volume),

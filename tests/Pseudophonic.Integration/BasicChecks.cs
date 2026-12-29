@@ -167,6 +167,26 @@ internal static class BasicChecks
     }
 
     /// <summary>
+    /// A tone played into VB-CABLE is seen by a loopback capture of VB-CABLE. This is the path the
+    /// application depends on, and the one the driver's loopback registry value is said to control.
+    /// </summary>
+    public static void CableLoopback(Ctx c)
+    {
+        TestDevices? d = TestDevices.Resolve(c);
+        if (d == null)
+        {
+            return;
+        }
+        AudioEndpointInfo target = d.Cable;
+        Task<LoopbackMeasurement> measuring = Task.Run(() => LoopbackProbe.Measure(target.Id, TimeSpan.FromSeconds(2.5)));
+        Thread.Sleep(500);
+        TestTonePlayer.Play(target.Id, new TestSignal { FrequencyHz = 440, DurationMs = 800, LevelDb = -20 });
+        LoopbackMeasurement m = measuring.GetAwaiter().GetResult();
+        string detail = $"'{target.FriendlyName}': {m.Packets} packets, {m.Frames} frames, {m.SampleRate} Hz {m.Channels} ch; peak {string.Join("/", m.PeakDb.Select(Fmt.Db))} (played at -20 dB), first sound at {(m.FirstSoundMs is { } f ? Fmt.N(f, "F0") + " ms" : "never")}";
+        c.Require("tone arrives through VB-CABLE loopback", m.Packets > 0 && m.FirstSoundMs != null, detail);
+    }
+
+    /// <summary>
     /// Answers open questions by experiment: is the silent keep-alive needed for loopback packets to flow,
     /// and which Initialize parameter combinations does Windows accept.
     /// </summary>
