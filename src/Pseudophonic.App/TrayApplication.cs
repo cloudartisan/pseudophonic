@@ -54,9 +54,15 @@ internal sealed class TrayApplication : ApplicationContext, IAppHost
         };
 
         _config = ConfigStore.LoadOrDefault(_paths.ConfigPath, out string? configError);
+        bool configSetAside = false;
         if (configError != null)
         {
-            _log.Warn($"The config file could not be read and defaults are in use: {configError}");
+            // Keep the damaged file: the next save would otherwise write over it for good.
+            string? kept = ConfigStore.SetAside(_paths.ConfigPath, DateTime.Now);
+            configSetAside = true;
+            _log.Warn(kept != null
+                ? $"The config file could not be read ({configError}). It was renamed to {kept} and defaults are in use."
+                : $"The config file could not be read ({configError}) and could not be renamed. Defaults are in use.");
         }
 
         _settings = AppSettingsStore.LoadOrDefault(_paths.SettingsPath, out string? settingsError);
@@ -107,7 +113,16 @@ internal sealed class TrayApplication : ApplicationContext, IAppHost
         _timer.Tick += (_, _) => OnTimer();
         _timer.Start();
 
-        if (!options.StartInTray)
+        if (configSetAside)
+        {
+            Post(() => Balloon("Your Pseudophonic settings file was damaged, so it has been put aside. Please run set-up again."));
+        }
+
+        // Started by Windows at sign-in (--tray), Pseudophonic normally stays out of the way. But when
+        // there is nothing set up to run, staying hidden would leave the user with no sound and no
+        // clue: that is the first start after the VB-CABLE restart, or a start after the settings
+        // file was lost. Then the wizard opens by itself.
+        if (!options.StartInTray || NeedsSetup)
         {
             // Wait for the message loop to start before showing a window.
             Post(ShowMainWindow);
@@ -131,6 +146,9 @@ internal sealed class TrayApplication : ApplicationContext, IAppHost
     public AutostartManager Autostart => _autostart;
 
     public AppLog Log => _log;
+
+    /// <summary>True when set-up has never been finished, or there is no output left to play on.</summary>
+    private bool NeedsSetup => !_settings.SetupComplete || !_config.Outputs.Any(o => o.Enabled);
 
     public IReadOnlyList<AudioEndpointInfo> ReadEndpoints()
     {
@@ -410,7 +428,7 @@ internal sealed class TrayApplication : ApplicationContext, IAppHost
             return;
         }
 
-        if (_wizard is { IsDisposed: false } || !_settings.SetupComplete)
+        if (_wizard is { IsDisposed: false } || NeedsSetup)
         {
             ShowWizard();
         }
