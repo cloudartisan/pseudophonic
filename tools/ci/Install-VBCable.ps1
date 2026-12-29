@@ -22,7 +22,6 @@
 #>
 [CmdletBinding()]
 param(
-    [ValidateRange(1, 8)][int]$Instances = 1,
     [int]$DevConTimeoutSeconds = 90,
     [switch]$Force
 )
@@ -82,18 +81,6 @@ if (-not (Install-Driver (Join-Path $dir 'vbMmeCable64_win10.inf'))) {
     if (-not (Install-Driver (Join-Path $dir 'vbMmeCable64_win7.inf'))) {
         $driver = 'none'
         Write-Warning 'VB-CABLE device does not report OK status.'
-    }
-}
-
-# Each further "devcon install" creates one more cable. Whether the driver copes with
-# that is for the checks that use the extra cables to find out.
-if ($driver -ne 'none') {
-    $inf = Join-Path $dir ($driver -eq 'win10' ? 'vbMmeCable64_win10.inf' : 'vbMmeCable64_win7.inf')
-    for ($i = 2; $i -le $Instances; $i++) {
-        if (-not (Install-Driver $inf)) {
-            Write-Warning "VB-CABLE instance $i did not come up. Not trying further instances."
-            break
-        }
     }
 }
 

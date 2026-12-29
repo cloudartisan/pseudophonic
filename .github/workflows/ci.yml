@@ -124,44 +124,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - group: basics
-            only: structs,enumeration,volumes
-          - group: tone
-            only: volumes,tone
-          - group: experiments
-            only: volumes,experiments
-          - group: notification-lifetime
-            only: notification-lifetime
-          # Several Scream devices only work together with the driver's network
-          # sending switched off (see Install-Scream.ps1).
+          - group: devices
+            only: structs,enumeration,volumes,tone,experiments
           - group: session
-            only: volumes,session
-            nonetwork: true
-          - group: volume
-            only: volumes,volume
-            nonetwork: true
+            only: volumes,session,volume
           - group: surround
             only: volumes,surround
-            nonetwork: true
-          - group: device-loss
-            only: volumes,device-loss
-            nonetwork: true
-          - group: stress
-            only: volumes,stress
-            nonetwork: true
-          # Temporary probes of the same.
-          - group: probe-tones13
-            only: probe
-            variant: tones13
-            nonetwork: true
-          - group: probe-tones3-staggered
-            only: probe
-            variant: tones3-staggered
-            nonetwork: true
-          - group: probe-scream3-long
-            only: probe
-            variant: scream3-long
-            nonetwork: true
+          - group: resilience
+            only: volumes,device-loss,notification-lifetime,stress
     defaults:
       run:
         shell: pwsh
@@ -170,18 +140,19 @@ jobs:
 
       # Fake output devices standing in for monitor speakers. The step timeout is the
       # backstop for a driver prompt nobody can see. Each devcon call inside the
-      # script has its own, shorter timeout as well.
+      # script has its own, shorter timeout as well. -NoNetwork is essential: without
+      # it, several Scream devices playing at once stop the runner dead.
       - name: Install Scream virtual output devices
         id: scream
         timeout-minutes: 5
-        run: ./tools/ci/Install-Scream.ps1 -Instances ${{ matrix.outputs || 3 }} -NoNetwork:$${{ matrix.nonetwork || false }}
+        run: ./tools/ci/Install-Scream.ps1 -Instances 3 -NoNetwork
 
       # The capture source Panphonic reads game audio from.
       - name: Install VB-CABLE
         id: vbcable
         if: ${{ !cancelled() }}
         timeout-minutes: 8
-        run: ./tools/ci/Install-VBCable.ps1 -Instances ${{ matrix.cables || 1 }}
+        run: ./tools/ci/Install-VBCable.ps1
 
       - name: Wait for audio endpoints and list them
         id: endpoints
@@ -217,17 +188,13 @@ jobs:
       - name: Run the audio integration checks
         if: ${{ !cancelled() }}
         timeout-minutes: 12
-        env:
-          PANPHONIC_INTEGRATION_MMCSS: ${{ matrix.mmcss }}
-          PANPHONIC_INTEGRATION_VARIANT: ${{ matrix.variant }}
-          PANPHONIC_INTEGRATION_OUTPUTS: ${{ matrix.outputs || 3 }}
         run: |
           & tests/Panphonic.Integration/bin/Release/net10.0-windows/Panphonic.Integration.exe --out artifacts/integration --only '${{ matrix.only }}'
           exit $LASTEXITCODE
 
       # The published app itself, against the same virtual devices.
       - name: Publish the app and run its device listing and diagnostics
-        if: ${{ !cancelled() && matrix.group == 'basics' }}
+        if: ${{ !cancelled() && matrix.group == 'devices' }}
         timeout-minutes: 10
         run: |
           dotnet publish src/Panphonic.App -c Release -r win-x64 --self-contained true "-p:PublishSingleFile=true" "-p:IncludeNativeLibrariesForSelfExtract=true" -o artifacts/publish

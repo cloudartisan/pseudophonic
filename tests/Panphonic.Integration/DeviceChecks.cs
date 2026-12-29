@@ -37,6 +37,7 @@ internal static class DeviceChecks
 
         List<LoopbackRecorder> recorders = new();
         bool disabled = false;
+        Func<(bool Ok, string Output)> restore = () => Pnp.Enable(victim);
         try
         {
             for (int i = 0; i < specs.Length; i++)
@@ -50,15 +51,29 @@ internal static class DeviceChecks
             }
             Thread.Sleep(2000);
 
+            // Two ways of taking a device away. Disabling the device node is the closest to a monitor
+            // being unplugged, but Windows Server refuses it while the device is playing. Disabling the
+            // endpoint (what the Sound control panel does) invalidates the streams in the same way.
             c.Log($"  disabling {victim}");
             long disableAt = Clock.NowHns();
             (bool ok, string output) = Pnp.Disable(victim);
+            string how = "device node disabled with Disable-PnpDevice";
             if (!ok)
             {
-                c.Skip("device loss", $"the Scream device node could not be disabled on this runner: {output}");
-                return;
+                c.Log($"  the device node could not be disabled: {output}");
+                string endpoint = specs[^1].Id;
+                disableAt = Clock.NowHns();
+                (ok, string endpointOutput) = PolicyConfig.SetEndpointEnabled(endpoint, false);
+                if (!ok)
+                {
+                    c.Skip("device loss", $"no way of taking a device away worked on this runner. Device node: {output}. Endpoint: {endpointOutput}");
+                    return;
+                }
+                how = "endpoint disabled with IPolicyConfig.SetEndpointVisibility (the device node could not be disabled while in use)";
+                restore = () => PolicyConfig.SetEndpointEnabled(endpoint, true);
             }
             disabled = true;
+            c.Info("how the device was taken away", how);
 
             bool lost = c.WaitUntil(() => run.Session.GetDiagnostics().Outputs.Count(o => o.State == OutputState.WaitingForDevice) == 1, 20_000);
             SessionDiagnostics afterLoss = run.Session.GetDiagnostics();
@@ -95,11 +110,11 @@ internal static class DeviceChecks
 
             c.Log($"  enabling {victim}");
             long enableAt = Clock.NowHns();
-            (bool enabled, string enableOutput) = Pnp.Enable(victim);
+            (bool enabled, string enableOutput) = restore();
             disabled = !enabled;
             if (!enabled)
             {
-                c.Fail("the lost output recovers", $"the device node could not be enabled again: {enableOutput}");
+                c.Fail("the lost output recovers", $"the device could not be enabled again: {enableOutput}");
                 return;
             }
             bool recovered = c.WaitUntil(() => run.Session.GetDiagnostics().Outputs.All(o => o.State == OutputState.Running), 40_000);
@@ -135,8 +150,8 @@ internal static class DeviceChecks
         {
             if (disabled)
             {
-                (bool enabled, string output) = Pnp.Enable(victim);
-                c.Log($"  re-enabled {victim}: {enabled} {output}");
+                (bool enabled, string output) = restore();
+                c.Log($"  re-enabled the device: {enabled} {output}");
             }
             foreach (LoopbackRecorder recorder in recorders)
             {

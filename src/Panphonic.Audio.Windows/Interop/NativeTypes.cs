@@ -174,6 +174,8 @@ internal static class HResults
         0x88890021 => "AUDCLNT_E_INVALID_STREAM_FLAG",
         0x88890026 => "AUDCLNT_E_RESOURCES_INVALIDATED",
         0xA0000001 => "stream stalled (no buffer events from the device)",
+        0x00000000 => "ok",
+        0x00000001 => "S_FALSE",
         _ => "unrecognised error",
     };
 

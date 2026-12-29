@@ -169,6 +169,28 @@ internal static partial class PolicyConfig
         hr = CoCreateInstance(ClsidPolicyConfigClient, 0, Native.ClsCtxAll, IidPolicyConfig, out nint pointer);
         return hr < 0 || pointer == 0 ? null : Com.Wrap<IPolicyConfig>(pointer);
     }
+
+    /// <summary>
+    /// Disables or enables one endpoint, as the Sound control panel's "Disable" does. To a program
+    /// playing on it this looks the same as the device going away: its streams are invalidated.
+    /// </summary>
+    public static (bool Ok, string Output) SetEndpointEnabled(string deviceId, bool enabled)
+    {
+        IPolicyConfig? policy = Create(out int createHr);
+        if (policy == null)
+        {
+            return (false, "IPolicyConfig could not be created: " + HResults.Format(createHr));
+        }
+        try
+        {
+            int hr = policy.SetEndpointVisibility(deviceId, enabled ? 1 : 0);
+            return (hr >= 0, hr >= 0 ? "ok" : "IPolicyConfig.SetEndpointVisibility: " + HResults.Format(hr));
+        }
+        finally
+        {
+            Com.Release(ref policy);
+        }
+    }
 }
 
 /// <summary>Plug and Play operations on the Scream device nodes, through PowerShell.</summary>

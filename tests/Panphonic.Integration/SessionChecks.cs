@@ -276,6 +276,9 @@ internal static class SessionChecks
 
     private static void Alignment(Ctx c, string p, SessionRun run, string sourceId, List<LoopbackRecorder> recorders, LoopbackRecorder source)
     {
+        // Every recording has to be read on the same time base, or the difference between the two
+        // bases (some tens of milliseconds) shows up as a difference between the outputs.
+        bool stamps = recorders.Append(source).All(r => r.UsesDeviceTimestamps);
         List<double> spreads = new();
         List<string> lines = new();
         int missed = 0;
@@ -284,7 +287,7 @@ internal static class SessionChecks
             long at = Clock.NowHns();
             run.Session.PlayAlignmentClick(-6);
             Thread.Sleep(700);
-            long?[] arrivals = recorders.Select(r => r.FirstArrival(at, at + 6_000_000)).ToArray();
+            long?[] arrivals = recorders.Select(r => r.FirstArrival(at, at + 6_000_000, deviceStamps: stamps)).ToArray();
             if (arrivals.Any(a => a == null))
             {
                 missed++;
@@ -296,7 +299,7 @@ internal static class SessionChecks
             spreads.Add(Clock.Ms(lastArrival - first));
             lines.Add(string.Join("/", arrivals.Select(a => "+" + Fmt.N(Clock.Ms(a!.Value - first), "F2"))) + $" (first {Fmt.N(Clock.Ms(first - at), "F0")} ms after the request)");
         }
-        string timeBase = recorders.All(r => r.UsesDeviceTimestamps) ? "device packet stamps" : "packet arrival times (coarser)";
+        string timeBase = stamps ? "device packet stamps" : "packet arrival times (coarser)";
         if (spreads.Count == 0)
         {
             c.Warn(p + "inter-output alignment", $"no click was seen on all three outputs: {string.Join("; ", lines)}");
@@ -316,8 +319,8 @@ internal static class SessionChecks
             TestTonePlayer.Play(sourceId, new TestSignal { Kind = TestSignalKind.Click, LevelDb = -6, Repeat = 1 });
             Thread.Sleep(400);
             long to = Clock.NowHns();
-            long? atSource = source.FirstArrival(at, to);
-            long?[] arrivals = recorders.Select(r => r.FirstArrival(at, to)).ToArray();
+            long? atSource = source.FirstArrival(at, to, deviceStamps: stamps);
+            long?[] arrivals = recorders.Select(r => r.FirstArrival(at, to, deviceStamps: stamps)).ToArray();
             if (atSource == null || arrivals.Any(a => a == null))
             {
                 latencies.Add("not seen everywhere");
@@ -325,7 +328,7 @@ internal static class SessionChecks
             }
             latencies.Add(string.Join("/", arrivals.Select(a => Fmt.N(Clock.Ms(a!.Value - atSource.Value), "F1"))));
         }
-        c.Info(p + "latency source to outputs", $"{TestConfig.Label} in ms, three clicks: {string.Join("; ", latencies)} (engine target buffer {Fmt.N(new EngineOptions().TargetBufferMs, "F0")} ms plus a {Fmt.N(new AudioSessionOptions().RenderBufferMs, "F0")} ms device buffer)");
+        c.Info(p + "latency source to outputs", $"{TestConfig.Label} in ms, three clicks, by {timeBase}: {string.Join("; ", latencies)} (engine target buffer {Fmt.N(new EngineOptions().TargetBufferMs, "F0")} ms plus a {Fmt.N(new AudioSessionOptions().RenderBufferMs, "F0")} ms device buffer)");
     }
 
     private static void LongRunStats(Ctx c, string p, EngineOptions options, SessionDiagnostics mid, SessionDiagnostics end, SessionRun run)
@@ -419,7 +422,7 @@ internal static class SessionChecks
                     long to = Clock.NowHns();
                     SessionDiagnostics diagnostics = run.Session.GetDiagnostics();
                     double sourceDb = source.TotalDb(from, to);
-                    double power = recorders.Select(r => r.TotalDb(from, to)).Where(v => v > -199).Sum(v => Math.Pow(10, v / 10));
+                    double power = recorders.Take(specs.Length).Select(r => r.TotalDb(from, to)).Where(v => v > -199).Sum(v => Math.Pow(10, v / 10));
                     double outputsDb = power <= 0 ? -200 : 10 * Math.Log10(power);
                     c.Log($"  phase {label}: endpoint {Fmt.N(scalar * 100, "F0")}% ({Fmt.N(settingDb)} dB){(mute ? " muted" : "")}; source loopback {Fmt.Db(sourceDb)}; outputs {Fmt.Db(outputsDb)}; session gain {Fmt.N(diagnostics.MasterGain, "F3")}, muted {diagnostics.Muted}, mode {diagnostics.EffectiveVolumeMode}");
                     return (sourceDb, outputsDb, diagnostics, settingDb);

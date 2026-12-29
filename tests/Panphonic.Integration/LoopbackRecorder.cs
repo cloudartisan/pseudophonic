@@ -194,8 +194,10 @@ internal sealed class LoopbackRecorder : IDisposable
         foreach (Packet p in _packets)
         {
             long lag = p.ArrivalHns - p.QpcHns;
-            // A stamp is believable when it is a little before the moment the packet was read.
-            if (p.QpcHns <= 0 || (p.Flags & Native.BufferFlagsTimestampError) != 0 || lag < -200_000 || lag > 20_000_000)
+            // A stamp is believable when it is near the moment the packet was read. Loopback packets
+            // are stamped with the time the audio is due to be played, which was seen to be 20 to 30 ms
+            // after they can be read.
+            if (p.QpcHns <= 0 || (p.Flags & Native.BufferFlagsTimestampError) != 0 || lag < -1_500_000 || lag > 20_000_000)
             {
                 bad++;
             }
@@ -325,11 +327,11 @@ internal sealed class LoopbackRecorder : IDisposable
     /// The time at which the signal first reaches the given fraction of its peak between two moments,
     /// or null when the window holds nothing above the floor.
     /// </summary>
-    public long? FirstArrival(long fromHns, long toHns, double fractionOfPeak = 0.25, double floor = 1e-4)
+    public long? FirstArrival(long fromHns, long toHns, double fractionOfPeak = 0.25, double floor = 1e-4, bool? deviceStamps = null)
     {
         lock (_gate)
         {
-            bool qpc = QpcUsable();
+            bool qpc = deviceStamps ?? QpcUsable();
             long from = FrameAt(fromHns, qpc);
             long to = FrameAt(toHns, qpc);
             double peak = 0;

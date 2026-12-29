@@ -22,8 +22,8 @@
     Scream's savedata.cpp), which the first stream to close frees under the others,
     and the machine then stops dead.
 .PARAMETER Instances
-    How many Scream devices to try to create. Whether Scream tolerates more than one
-    instance is not known, so the script reports how many appeared instead of assuming.
+    How many Scream devices to try to create. More than one is only safe together
+    with -NoNetwork. The script reports how many appeared instead of assuming.
 #>
 [CmdletBinding()]
 param(
