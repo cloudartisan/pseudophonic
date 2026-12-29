@@ -21,6 +21,8 @@ internal sealed class WizardForm : Form
     private readonly Button _cancel;
     private readonly Dictionary<WizardPage, StackPanel> _pages = [];
     private readonly System.Windows.Forms.Timer _trimTimer = new() { Interval = 600 };
+    private readonly System.Windows.Forms.Timer _clickTimer = new() { Interval = 100 };
+    private readonly ClickQueue _clicks;
     private readonly Font _titleFont;
 
     // Cable page.
@@ -61,6 +63,7 @@ internal sealed class WizardForm : Form
         _host = host;
         _model = new WizardModel(host.Config, host.Settings, host.Autostart.State);
         _model.UpdateDevices(host.ReadEndpoints(), LoopbackSwitchReader.Read());
+        _clicks = new ClickQueue(() => host.Controller.Status, host.Controller.PlayClick);
 
         SuspendLayout();
         AutoScaleDimensions = new SizeF(96F, 96F);
@@ -232,6 +235,7 @@ internal sealed class WizardForm : Form
             _trimTimer.Stop();
             ApplyPreview();
         };
+        _clickTimer.Tick += (_, _) => ShowClickStep(_clicks.Poll());
         _host.DevicesChanged += OnDevicesChanged;
         _host.StatusChanged += OnStatusChanged;
         ShowPage();
@@ -248,6 +252,7 @@ internal sealed class WizardForm : Form
         _host.DevicesChanged -= OnDevicesChanged;
         _host.StatusChanged -= OnStatusChanged;
         _trimTimer.Stop();
+        ForgetClick();
         if (!_finished)
         {
             // Put back whatever was running before the wizard started trying things out.
@@ -262,6 +267,7 @@ internal sealed class WizardForm : Form
         if (disposing)
         {
             _trimTimer.Dispose();
+            _clickTimer.Dispose();
             _titleFont.Dispose();
         }
 
@@ -313,6 +319,8 @@ internal sealed class WizardForm : Form
             UpdateButtons();
             return;
         }
+
+        ForgetClick();
 
         if (_model.Page == WizardPage.Alignment || _model.Page == WizardPage.Volume)
         {
@@ -593,6 +601,12 @@ internal sealed class WizardForm : Form
 
     private void UpdateAlignStatus()
     {
+        if (_clicks.IsWaiting)
+        {
+            // A click is queued. Its own message stays until it has played or given up.
+            return;
+        }
+
         AppStatus status = _host.Controller.Status;
         _alignStatus.Text = status.Kind switch
         {
@@ -610,14 +624,41 @@ internal sealed class WizardForm : Form
             ApplyPreview();
         }
 
-        if (!_host.Controller.PlayClick())
+        // Moving a slider restarts the sound, so it may not be ready. The click is kept and played when it is.
+        ShowClickStep(_clicks.Request());
+    }
+
+    private void ShowClickStep(ClickStep step)
+    {
+        if (IsDisposed)
         {
-            UpdateAlignStatus();
-            if (_host.Controller.Status.Kind == AppStateKind.Running)
-            {
-                _alignStatus.Text = "Not quite ready. Try again in a second.";
-            }
+            return;
         }
+
+        switch (step)
+        {
+            case ClickStep.Waiting:
+                _alignStatus.Text = "Getting ready. The click will play in a moment.";
+                _clickTimer.Start();
+                break;
+            case ClickStep.TimedOut:
+                _clickTimer.Stop();
+                AppStatus status = _host.Controller.Status;
+                _alignStatus.Text = status.Kind is AppStateKind.Running or AppStateKind.Starting
+                    ? "The sound did not start in time, so the click did not play. Wait a few seconds and press the button again."
+                    : $"The click did not play. {status.Detail}";
+                break;
+            default:
+                _clickTimer.Stop();
+                UpdateAlignStatus();
+                break;
+        }
+    }
+
+    private void ForgetClick()
+    {
+        _clickTimer.Stop();
+        _clicks.Cancel();
     }
 
     private async void RunVolumeCheck()
