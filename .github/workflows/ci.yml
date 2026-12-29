@@ -111,12 +111,13 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-  # Experimental: proves that virtual audio devices can be installed on a hosted
-  # runner and that WASAPI sees them. Allowed to fail without failing the run.
+  # The audio path for real: virtual devices are installed on the runner and the
+  # checks play, capture and measure through them. A required check that fails turns
+  # the run red. Checks that depend on timing (alignment, clock rates, underruns)
+  # only warn in the job summary.
   audio-integration:
     name: audio integration (${{ matrix.group }})
     runs-on: windows-2022
-    continue-on-error: true
     timeout-minutes: 18
     # One job per group of checks: each gets a fresh machine, so a check that upsets
     # the audio drivers cannot spoil, or hide the results of, the others.
