@@ -66,6 +66,39 @@ public class ConfigTests
     }
 
     [Fact]
+    public void ADamagedFileIsSetAsideNotLost()
+    {
+        string directory = Path.Combine(Path.GetTempPath(), "pseudophonic-tests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        string path = Path.Combine(directory, "config.json");
+        var when = new DateTime(2026, 3, 9, 7, 5, 2);
+        try
+        {
+            Assert.Null(ConfigStore.SetAside(path, when));
+
+            File.WriteAllText(path, "{ this is not json");
+            ConfigStore.LoadOrDefault(path, out string? error);
+            Assert.NotNull(error);
+            string? first = ConfigStore.SetAside(path, when);
+            Assert.Equal(Path.Combine(directory, "config.bad-20260309-070502.json"), first);
+            Assert.False(File.Exists(path));
+            Assert.Equal("{ this is not json", File.ReadAllText(first!));
+
+            // A new config can be saved, and a second bad file in the same second does not overwrite the first.
+            ConfigStore.Save(path, Sample());
+            File.WriteAllText(path, "also bad");
+            string? second = ConfigStore.SetAside(path, when);
+            Assert.Equal(Path.Combine(directory, "config.bad-20260309-070502-2.json"), second);
+            Assert.Equal("{ this is not json", File.ReadAllText(first!));
+            Assert.Equal("also bad", File.ReadAllText(second!));
+        }
+        finally
+        {
+            Directory.Delete(directory, recursive: true);
+        }
+    }
+
+    [Fact]
     public void HandWrittenJsonWithGapsAndCommentsLoads()
     {
         const string Json = """

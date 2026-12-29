@@ -158,6 +158,44 @@ public static class ConfigStore
         }
     }
 
+    /// <summary>
+    /// Move a config file that cannot be used out of the way, to <c>config.bad-yyyyMMdd-HHmmss.json</c>
+    /// beside it, so that the next save does not destroy whatever the user had. Never throws.
+    /// </summary>
+    /// <param name="path">The file to set aside.</param>
+    /// <param name="now">The local time to stamp into the new name.</param>
+    /// <returns>The new path, or null if there was no file or it could not be moved.</returns>
+    public static string? SetAside(string path, DateTime now)
+    {
+        ArgumentException.ThrowIfNullOrEmpty(path);
+        try
+        {
+            if (!File.Exists(path))
+            {
+                return null;
+            }
+
+            string directory = Path.GetDirectoryName(Path.GetFullPath(path)) ?? ".";
+            string name = Path.GetFileNameWithoutExtension(path);
+            string extension = Path.GetExtension(path);
+            string stamp = now.ToString("yyyyMMdd-HHmmss", System.Globalization.CultureInfo.InvariantCulture);
+            string target = Path.Combine(directory, $"{name}.bad-{stamp}{extension}");
+
+            // Two damaged files in the same second are unlikely, but neither may be lost.
+            for (int n = 2; File.Exists(target); n++)
+            {
+                target = Path.Combine(directory, $"{name}.bad-{stamp}-{n}{extension}");
+            }
+
+            File.Move(path, target);
+            return target;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or NotSupportedException or System.Security.SecurityException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Write the config, replacing any existing file in one step so a crash cannot leave half a file.</summary>
     public static void Save(string path, PseudophonicConfig config)
     {
