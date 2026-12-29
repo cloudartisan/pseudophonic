@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Everything the tray application does that does not need a window: set-up wizard state, device
+    classification, layout editing, the session controller, autostart, logging and the command line.
+    It targets Windows only because it references Pseudophonic.Audio.Windows, but it uses no Windows Forms
+    types, so its tests run on any operating system against fakes.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <RootNamespace>Pseudophonic.App</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\Pseudophonic.Core\Pseudophonic.Core.csproj" />
+    <ProjectReference Include="..\..\Pseudophonic.Audio.Windows\Pseudophonic.Audio.Windows.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="Pseudophonic.App.Tests" />
+  </ItemGroup>
+</Project>

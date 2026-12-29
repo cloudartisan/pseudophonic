@@ -1,14 +1,14 @@
 #Requires -Version 7
 <#
 .SYNOPSIS
-    Compiles installer/panphonic.iss into Panphonic-Setup-<version>.exe with Inno Setup.
+    Compiles installer/pseudophonic.iss into Pseudophonic-Setup-<version>.exe with Inno Setup.
 .DESCRIPTION
     Used by CI and the release workflow, and works the same on a developer's Windows
     machine. Publish the application first (see .github/workflows/ci.yml for the command).
 .PARAMETER Version
     Version to stamp into the installer. Defaults to <Version> in Directory.Build.props.
 .PARAMETER PublishDir
-    Folder holding the published application (must contain Panphonic.exe).
+    Folder holding the published application (must contain Pseudophonic.exe).
 .PARAMETER OutputDir
     Folder that receives the installer.
 #>
@@ -37,8 +37,8 @@ if ($Version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$') {
 }
 
 $PublishDir = (Resolve-Path -LiteralPath $PublishDir).Path
-if (-not (Test-Path -LiteralPath (Join-Path $PublishDir 'Panphonic.exe'))) {
-    throw "Panphonic.exe was not found in '$PublishDir'. Publish the application first."
+if (-not (Test-Path -LiteralPath (Join-Path $PublishDir 'Pseudophonic.exe'))) {
+    throw "Pseudophonic.exe was not found in '$PublishDir'. Publish the application first."
 }
 $OutputDir = (New-Item -ItemType Directory -Force -Path $OutputDir).FullName
 
@@ -54,11 +54,11 @@ if (-not $iscc) {
 if (-not $iscc) { throw 'ISCC.exe (Inno Setup 6) was not found. Install it from https://jrsoftware.org/isdl.php.' }
 Write-Host "Using $iscc"
 
-$script = Join-Path $repoRoot 'installer/panphonic.iss'
+$script = Join-Path $repoRoot 'installer/pseudophonic.iss'
 & $iscc "/DAppVersion=$Version" "/DPublishDir=$PublishDir" "/DOutputDir=$OutputDir" $script
 if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE." }
 
-$installer = Join-Path $OutputDir "Panphonic-Setup-$Version.exe"
+$installer = Join-Path $OutputDir "Pseudophonic-Setup-$Version.exe"
 if (-not (Test-Path -LiteralPath $installer)) { throw "Expected installer '$installer' was not produced." }
 Write-Host "Built $installer ($([math]::Round((Get-Item -LiteralPath $installer).Length / 1MB, 1)) MB)"
 

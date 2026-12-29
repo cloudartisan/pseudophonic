@@ -3,7 +3,7 @@ using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
 using System.Text;
 
-namespace Panphonic.Tools.WasapiProbe;
+namespace Pseudophonic.Tools.WasapiProbe;
 
 /// <summary>
 /// Lists audio endpoints through WASAPI and prints a Markdown table.

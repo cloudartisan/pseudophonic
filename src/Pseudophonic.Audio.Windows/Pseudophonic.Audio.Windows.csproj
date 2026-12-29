@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The integration runner checks struct layouts and drives the streams directly. -->
+    <InternalsVisibleTo Include="Pseudophonic.Integration" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Pseudophonic.Core\Pseudophonic.Core.csproj" />
+  </ItemGroup>
+</Project>

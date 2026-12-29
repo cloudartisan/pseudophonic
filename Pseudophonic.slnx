@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Pseudophonic.App/Logic/Pseudophonic.App.Logic.csproj" />
+    <Project Path="src/Pseudophonic.App/Pseudophonic.App.csproj" />
+    <Project Path="src/Pseudophonic.Audio.Windows/Pseudophonic.Audio.Windows.csproj" />
+    <Project Path="src/Pseudophonic.Core/Pseudophonic.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Pseudophonic.App.Tests/Pseudophonic.App.Tests.csproj" />
+    <Project Path="tests/Pseudophonic.Core.Tests/Pseudophonic.Core.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -38,7 +38,7 @@ jobs:
             nuget-core-${{ runner.os }}-
 
       - name: Test the platform-independent core
-        run: dotnet test tests/Panphonic.Core.Tests -c Release
+        run: dotnet test tests/Pseudophonic.Core.Tests -c Release
 
   windows:
     name: windows (${{ matrix.os }})
@@ -73,14 +73,14 @@ jobs:
             nuget-windows-${{ runner.os }}-
 
       - name: Build the solution
-        run: dotnet build Panphonic.slnx -c Release
+        run: dotnet build Pseudophonic.slnx -c Release
 
       - name: Run all tests
-        run: dotnet test Panphonic.slnx -c Release --no-build
+        run: dotnet test Pseudophonic.slnx -c Release --no-build
 
       - name: Publish the app (self-contained, single file, win-x64)
         run: >
-          dotnet publish src/Panphonic.App/Panphonic.App.csproj
+          dotnet publish src/Pseudophonic.App/Pseudophonic.App.csproj
           -c Release -r win-x64 --self-contained true
           "-p:PublishSingleFile=true"
           "-p:IncludeNativeLibrariesForSelfExtract=true"
@@ -93,7 +93,7 @@ jobs:
       - name: Upload the installer
         uses: actions/upload-artifact@v7
         with:
-          name: panphonic-installer-${{ matrix.os }}
+          name: pseudophonic-installer-${{ matrix.os }}
           path: ${{ steps.installer.outputs.installer }}
           if-no-files-found: error
           retention-days: 14
@@ -148,7 +148,7 @@ jobs:
         timeout-minutes: 5
         run: ./tools/ci/Install-Scream.ps1 -Instances 3 -NoNetwork
 
-      # The capture source Panphonic reads game audio from.
+      # The capture source Pseudophonic reads game audio from.
       - name: Install VB-CABLE
         id: vbcable
         if: ${{ !cancelled() }}
@@ -177,20 +177,20 @@ jobs:
           $report | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           exit $code
 
-      # Panphonic's own end-to-end checks: enumeration, a real session from VB-CABLE to
+      # Pseudophonic's own end-to-end checks: enumeration, a real session from VB-CABLE to
       # the three Scream outputs, direction, alignment, volume, 5.1, device loss and
       # lifetime stress. The runner starts one child process per check, so a crash or a
       # hang in a check is reported as such. It writes its result table to the job
       # summary and exits non-zero when a required check fails.
       - name: Build the integration runner
         if: ${{ !cancelled() }}
-        run: dotnet build tests/Panphonic.Integration -c Release
+        run: dotnet build tests/Pseudophonic.Integration -c Release
 
       - name: Run the audio integration checks
         if: ${{ !cancelled() }}
         timeout-minutes: 12
         run: |
-          & tests/Panphonic.Integration/bin/Release/net10.0-windows/Panphonic.Integration.exe --out artifacts/integration --only '${{ matrix.only }}'
+          & tests/Pseudophonic.Integration/bin/Release/net10.0-windows/Pseudophonic.Integration.exe --out artifacts/integration --only '${{ matrix.only }}'
           exit $LASTEXITCODE
 
       # The published app itself, against the same virtual devices.
@@ -198,7 +198,7 @@ jobs:
         if: ${{ !cancelled() && matrix.group == 'devices' }}
         timeout-minutes: 10
         run: |
-          dotnet publish src/Panphonic.App -c Release -r win-x64 --self-contained true "-p:PublishSingleFile=true" "-p:IncludeNativeLibrariesForSelfExtract=true" -o artifacts/publish
+          dotnet publish src/Pseudophonic.App -c Release -r win-x64 --self-contained true "-p:PublishSingleFile=true" "-p:IncludeNativeLibrariesForSelfExtract=true" -o artifacts/publish
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $exe = @(Get-ChildItem -Path artifacts/publish -Filter '*.exe')[0].FullName
           New-Item -ItemType Directory -Force -Path artifacts/integration | Out-Null

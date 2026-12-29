@@ -59,14 +59,14 @@ jobs:
             nuget-windows-${{ runner.os }}-
 
       - name: Build the solution
-        run: dotnet build Panphonic.slnx -c Release "-p:Version=${{ steps.version.outputs.version }}"
+        run: dotnet build Pseudophonic.slnx -c Release "-p:Version=${{ steps.version.outputs.version }}"
 
       - name: Run all tests
-        run: dotnet test Panphonic.slnx -c Release --no-build
+        run: dotnet test Pseudophonic.slnx -c Release --no-build
 
       - name: Publish the app (self-contained, single file, win-x64)
         run: >
-          dotnet publish src/Panphonic.App/Panphonic.App.csproj
+          dotnet publish src/Pseudophonic.App/Pseudophonic.App.csproj
           -c Release -r win-x64 --self-contained true
           "-p:PublishSingleFile=true"
           "-p:IncludeNativeLibrariesForSelfExtract=true"
@@ -87,7 +87,7 @@ jobs:
       - name: Generate SHA256SUMS.txt
         run: |
           $dir = 'artifacts/installer'
-          $lines = Get-ChildItem -Path $dir -Filter 'Panphonic-Setup-*.exe' | ForEach-Object {
+          $lines = Get-ChildItem -Path $dir -Filter 'Pseudophonic-Setup-*.exe' | ForEach-Object {
             '{0}  {1}' -f (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name
           }
           if (-not $lines) { throw 'No installer found to checksum.' }
@@ -107,10 +107,10 @@ jobs:
       - name: Create the GitHub Release
         uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
         with:
-          name: Panphonic ${{ steps.version.outputs.version }}
+          name: Pseudophonic ${{ steps.version.outputs.version }}
           prerelease: ${{ steps.version.outputs.prerelease }}
           generate_release_notes: true
           fail_on_unmatched_files: true
           files: |
-            artifacts/installer/Panphonic-Setup-${{ steps.version.outputs.version }}.exe
+            artifacts/installer/Pseudophonic-Setup-${{ steps.version.outputs.version }}.exe
             artifacts/installer/SHA256SUMS.txt

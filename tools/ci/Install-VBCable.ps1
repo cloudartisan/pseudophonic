@@ -18,7 +18,7 @@
     from VB-Audio on every run and is never stored in this repository.
 
     Do not use this on a real machine: end users get VB-CABLE through VB-Audio's own
-    setup program, driven by the Panphonic installer.
+    setup program, driven by the Pseudophonic installer.
 #>
 [CmdletBinding()]
 param(

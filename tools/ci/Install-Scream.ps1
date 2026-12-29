@@ -58,7 +58,7 @@ $key = Join-Path $work 'ScreamCertificate.pvk'
 $cer = Join-Path $work 'ScreamCertificate.cer'
 $pfx = Join-Path $work 'ScreamCertificate.pfx'
 Write-Host "OpenSSL: $((Get-Command openssl).Source)"
-& openssl req -batch -x509 -newkey rsa -keyout $key -out $cer -nodes -extensions v3_req -days 2 -subj '/CN=Panphonic CI Scream test certificate'
+& openssl req -batch -x509 -newkey rsa -keyout $key -out $cer -nodes -extensions v3_req -days 2 -subj '/CN=Pseudophonic CI Scream test certificate'
 if ($LASTEXITCODE -ne 0) { throw "openssl req failed with exit code $LASTEXITCODE." }
 & openssl pkcs12 -export -nodes -in $cer -inkey $key -out $pfx -passout 'pass:'
 if ($LASTEXITCODE -ne 0) { throw "openssl pkcs12 failed with exit code $LASTEXITCODE." }

@@ -1,0 +1,30 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>Pseudophonic</AssemblyName>
+    <RootNamespace>Pseudophonic.App</RootNamespace>
+    <Product>Pseudophonic</Product>
+    <AssemblyTitle>Pseudophonic</AssemblyTitle>
+    <Description>Plays surround sound across the speakers of several monitors.</Description>
+    <ApplicationIcon>Assets\pseudophonic.ico</ApplicationIcon>
+    <!-- Read by ApplicationConfiguration.Initialize(). PerMonitorV2 keeps the windows sharp on mixed-DPI desks. -->
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationVisualStyles>true</ApplicationVisualStyles>
+    <ApplicationUseCompatibleTextRendering>false</ApplicationUseCompatibleTextRendering>
+    <!-- All text is English, so the translated framework resources would only add size. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The window-free logic is its own project in the Logic folder, so that it can be unit tested anywhere. -->
+    <Compile Remove="Logic\**" />
+    <EmbeddedResource Remove="Logic\**" />
+    <None Remove="Logic\**" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="Logic\Pseudophonic.App.Logic.csproj" />
+    <ProjectReference Include="..\Pseudophonic.Core\Pseudophonic.Core.csproj" />
+    <ProjectReference Include="..\Pseudophonic.Audio.Windows\Pseudophonic.Audio.Windows.csproj" />
+  </ItemGroup>
+</Project>

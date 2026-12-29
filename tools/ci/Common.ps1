@@ -6,13 +6,13 @@ Set-StrictMode -Version Latest
 # Third-party downloads used only on CI runners. Each is pinned by SHA-256.
 $script:ScreamZipUrl = 'https://github.com/duncanthrax/scream/releases/download/4.0/Scream4.0.zip'
 $script:ScreamZipSha256 = 'fa33e25f9a46c61e4e0cd83362c51c3d2a45c6fe4091aad7507e240e40f1a520'
-# Keep in step with VbCableUrl and VbCableSha256 in installer/panphonic.iss.
+# Keep in step with VbCableUrl and VbCableSha256 in installer/pseudophonic.iss.
 $script:VbCableZipUrl = 'https://download.vb-audio.com/Download_CABLE/VBCABLE_Driver_Pack46.zip'
 $script:VbCableZipSha256 = 'bc44e8974191a5a2427d6c979e2dab08dbb09925f3f435dfa2f0ba3e45b6eb90'
 
 function Get-CiWorkDir {
     $base = if ($env:RUNNER_TEMP) { $env:RUNNER_TEMP } else { [System.IO.Path]::GetTempPath() }
-    (New-Item -ItemType Directory -Force -Path (Join-Path $base 'panphonic-audio-ci')).FullName
+    (New-Item -ItemType Directory -Force -Path (Join-Path $base 'pseudophonic-audio-ci')).FullName
 }
 
 function Save-VerifiedDownload {
