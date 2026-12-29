@@ -13,7 +13,7 @@ internal static class ProbeCheck
     public static void Run(Ctx c)
     {
         string variant = Environment.GetEnvironmentVariable("PANPHONIC_INTEGRATION_VARIANT") ?? "";
-        TestDevices? d = TestDevices.Resolve(c);
+        TestDevices? d = TestDevices.Resolve(c, 3);
         if (d == null)
         {
             return;
@@ -27,6 +27,18 @@ internal static class ProbeCheck
                 break;
             case "tones3":
                 Tones(c, d.Screams.Take(3).ToList());
+                break;
+            case "tone3only":
+                Tones(c, [d.Screams[2]]);
+                break;
+            case "tones13":
+                Tones(c, [d.Screams[0], d.Screams[2]]);
+                break;
+            case "tones23":
+                Tones(c, [d.Screams[1], d.Screams[2]]);
+                break;
+            case "tones3-staggered":
+                Tones(c, d.Screams.Take(3).ToList(), staggerMs: 1500);
                 break;
             case "keepalive3":
                 KeepAlive(c, d.Screams.Take(3).ToList());
@@ -62,11 +74,16 @@ internal static class ProbeCheck
         }
     }
 
-    private static void Tones(Ctx c, List<AudioEndpointInfo> targets)
+    private static void Tones(Ctx c, List<AudioEndpointInfo> targets, int staggerMs = 0)
     {
-        Task[] tasks = targets.Select(t => TestTonePlayer.PlayAsync(t.Id, new TestSignal { FrequencyHz = 440, DurationMs = 3000, LevelDb = -20 })).ToArray();
-        Task.WaitAll(tasks);
-        c.Pass("probe", $"played a 3 s tone on {targets.Count} devices at once: {string.Join(", ", targets.Select(t => t.FriendlyName))}");
+        List<Task> tasks = new();
+        foreach (AudioEndpointInfo target in targets)
+        {
+            tasks.Add(TestTonePlayer.PlayAsync(target.Id, new TestSignal { FrequencyHz = 440, DurationMs = 6000, LevelDb = -20 }));
+            Thread.Sleep(staggerMs);
+        }
+        Task.WaitAll(tasks.ToArray());
+        c.Pass("probe", $"played a 6 s tone on {targets.Count} devices at once (starts {staggerMs} ms apart): {string.Join(", ", targets.Select(t => t.FriendlyName))}");
     }
 
     private static void KeepAlive(Ctx c, List<AudioEndpointInfo> targets)

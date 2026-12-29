@@ -296,6 +296,20 @@ internal static class Shell
     }
 }
 
+/// <summary>
+/// How many outputs the session checks use. Three is the real arrangement. The CI job can ask for two,
+/// because three Scream devices streaming at once freeze a GitHub runner.
+/// </summary>
+internal static class TestConfig
+{
+    public static int Outputs { get; } =
+        int.TryParse(Environment.GetEnvironmentVariable("PANPHONIC_INTEGRATION_OUTPUTS"), out int n) && n is 2 or 3 ? n : 3;
+
+    public static string[] Positions { get; } = Outputs == 2 ? ["left", "right"] : ["left", "middle", "right"];
+
+    public static string Label { get; } = string.Join("/", Positions);
+}
+
 internal static class Fmt
 {
     public static string Db(double value) => value <= -199 ? "silent" : value.ToString("F1", CultureInfo.InvariantCulture) + " dB";

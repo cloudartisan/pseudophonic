@@ -10,8 +10,12 @@ namespace Panphonic.Integration;
 internal sealed record TestDevices(AudioEndpointInfo Cable, IReadOnlyList<AudioEndpointInfo> Screams, IReadOnlyList<AudioEndpointInfo> All)
 {
     /// <summary>Finds the devices. Returns null, after reporting a required failure, when they are not all there.</summary>
-    public static TestDevices? Resolve(Ctx c, int screamsNeeded = 3)
+    public static TestDevices? Resolve(Ctx c, int screamsNeeded = 0)
     {
+        if (screamsNeeded <= 0)
+        {
+            screamsNeeded = TestConfig.Outputs;
+        }
         using WasapiDeviceCatalogue catalogue = new();
         IReadOnlyList<AudioEndpointInfo> all = catalogue.GetRenderEndpoints();
         AudioEndpointInfo? cable = catalogue.FindVirtualCable();

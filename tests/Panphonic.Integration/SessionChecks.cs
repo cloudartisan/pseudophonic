@@ -66,12 +66,12 @@ internal sealed class SessionRun : IDisposable
 
 internal static class SessionChecks
 {
-    private static readonly string[] Positions = ["left", "middle", "right"];
+    private static string[] Positions => TestConfig.Positions;
 
     public static OutputSpec[] BuildOutputs(TestDevices d)
     {
-        IReadOnlyList<(double AzimuthDegrees, double WidthDegrees)> places = OutputLayout.Arrange(3);
-        return d.Screams.Take(3).Select((e, i) => new OutputSpec
+        IReadOnlyList<(double AzimuthDegrees, double WidthDegrees)> places = OutputLayout.Arrange(TestConfig.Outputs);
+        return d.Screams.Take(TestConfig.Outputs).Select((e, i) => new OutputSpec
         {
             Id = e.Id,
             Name = $"{Positions[i]} ({e.FriendlyName})",
@@ -111,7 +111,7 @@ internal static class SessionChecks
         SessionDiagnostics? last = null;
         try
         {
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < specs.Length; i++)
             {
                 recorders.Add(LoopbackRecorder.Start(specs[i].Id, Positions[i]));
             }
@@ -137,12 +137,15 @@ internal static class SessionChecks
             MixMatrix matrix = MixMatrixBuilder.Build(format, run.Session.EffectiveOutputs, engineOptions);
 
             // ---- Check 4: direction ----
+            // With two outputs there is no middle one: centred sound is only compared with the mix matrix.
+            int right = specs.Length - 1;
+            int middle = specs.Length == 3 ? 1 : -1;
             ToneTest[] tests = surround
                 ?
                 [
                     new("front left", 0, [0], 440, 0),
-                    new("front right", 1, [1], 550, 2),
-                    new("front centre", 2, [2], 660, 1),
+                    new("front right", 1, [1], 550, right),
+                    new("front centre", 2, [2], 660, middle),
                     new("LFE", 3, [3], 110, -1),
                     new("surround left", 4, [4], 770, -1),
                     new("surround right", 5, [5], 880, -1),
@@ -150,8 +153,8 @@ internal static class SessionChecks
                 :
                 [
                     new("left channel", 0, [0], 440, 0),
-                    new("right channel", 1, [1], 550, 2),
-                    new("both channels (centre-panned)", null, [0, 1], 660, 1),
+                    new("right channel", 1, [1], 550, right),
+                    new("both channels (centre-panned)", null, [0, 1], 660, middle),
                 ];
             foreach (ToneTest test in tests)
             {
@@ -173,7 +176,7 @@ internal static class SessionChecks
             long[] quietUnderruns = Deltas(quietStart, quietEnd, o => o.Engine?.Underruns ?? 0);
             double[] quietLevels = recorders.Select(r => r.TotalDb(quietFrom + 5_000_000, quietTo)).ToArray();
             c.Soft(p + "no underruns with nothing playing", quietUnderruns.All(u => u == 0),
-                $"new underruns left/middle/right: {string.Join("/", quietUnderruns)}; output level {string.Join("/", quietLevels.Select(Fmt.Db))}");
+                $"new underruns {TestConfig.Label}: {string.Join("/", quietUnderruns)}; output level {string.Join("/", quietLevels.Select(Fmt.Db))}");
 
             // ---- Check 5: alignment ----
             Alignment(c, p, run, d.Cable.Id, recorders, source);
@@ -245,7 +248,7 @@ internal static class SessionChecks
         }
 
         int loudest = Array.IndexOf(measured, measured.Max());
-        string detail = $"measured left/middle/right {string.Join(" / ", measured.Select(Fmt.Db))}; mix matrix predicts {string.Join(" / ", predicted.Select(Fmt.Db))}";
+        string detail = $"measured {TestConfig.Label} {string.Join(" / ", measured.Select(Fmt.Db))}; mix matrix predicts {string.Join(" / ", predicted.Select(Fmt.Db))}";
         if (test.ExpectedOutput >= 0)
         {
             double margin = measured[test.ExpectedOutput] - measured.Where((_, i) => i != test.ExpectedOutput).Max();
@@ -322,7 +325,7 @@ internal static class SessionChecks
             }
             latencies.Add(string.Join("/", arrivals.Select(a => Fmt.N(Clock.Ms(a!.Value - atSource.Value), "F1"))));
         }
-        c.Info(p + "latency source to outputs", $"left/middle/right in ms, three clicks: {string.Join("; ", latencies)} (engine target buffer {Fmt.N(new EngineOptions().TargetBufferMs, "F0")} ms plus a {Fmt.N(new AudioSessionOptions().RenderBufferMs, "F0")} ms device buffer)");
+        c.Info(p + "latency source to outputs", $"{TestConfig.Label} in ms, three clicks: {string.Join("; ", latencies)} (engine target buffer {Fmt.N(new EngineOptions().TargetBufferMs, "F0")} ms plus a {Fmt.N(new AudioSessionOptions().RenderBufferMs, "F0")} ms device buffer)");
     }
 
     private static void LongRunStats(Ctx c, string p, EngineOptions options, SessionDiagnostics mid, SessionDiagnostics end, SessionRun run)
@@ -352,7 +355,7 @@ internal static class SessionChecks
         double target = options.TargetBufferMs;
         double[] buffered = end.Outputs.Select(o => o.Engine?.BufferedMs ?? double.NaN).ToArray();
         c.Soft(p + "buffer near target", buffered.All(b => b >= target * 0.5 && b <= target * 1.5),
-            $"engine buffered left/middle/right {string.Join(" / ", buffered.Select(b => Fmt.N(b)))} ms, target {Fmt.N(target, "F0")} ms; device buffers {string.Join("/", end.Outputs.Select(o => Fmt.N(o.BufferMs)))} ms, stream latency {string.Join("/", end.Outputs.Select(o => Fmt.N(o.StreamLatencyMs)))} ms");
+            $"engine buffered {TestConfig.Label} {string.Join(" / ", buffered.Select(b => Fmt.N(b)))} ms, target {Fmt.N(target, "F0")} ms; device buffers {string.Join("/", end.Outputs.Select(o => Fmt.N(o.BufferMs)))} ms, stream latency {string.Join("/", end.Outputs.Select(o => Fmt.N(o.StreamLatencyMs)))} ms");
 
         long[] underruns = Deltas(mid, end, o => o.Engine?.Underruns ?? 0);
         long[] overruns = Deltas(mid, end, o => o.Engine?.Overruns ?? 0);
@@ -387,7 +390,7 @@ internal static class SessionChecks
         bool? loopbackFollows = null;
         try
         {
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < specs.Length; i++)
             {
                 recorders.Add(LoopbackRecorder.Start(specs[i].Id, Positions[i]));
             }
@@ -416,7 +419,7 @@ internal static class SessionChecks
                     long to = Clock.NowHns();
                     SessionDiagnostics diagnostics = run.Session.GetDiagnostics();
                     double sourceDb = source.TotalDb(from, to);
-                    double power = recorders.Take(3).Select(r => r.TotalDb(from, to)).Where(v => v > -199).Sum(v => Math.Pow(10, v / 10));
+                    double power = recorders.Select(r => r.TotalDb(from, to)).Where(v => v > -199).Sum(v => Math.Pow(10, v / 10));
                     double outputsDb = power <= 0 ? -200 : 10 * Math.Log10(power);
                     c.Log($"  phase {label}: endpoint {Fmt.N(scalar * 100, "F0")}% ({Fmt.N(settingDb)} dB){(mute ? " muted" : "")}; source loopback {Fmt.Db(sourceDb)}; outputs {Fmt.Db(outputsDb)}; session gain {Fmt.N(diagnostics.MasterGain, "F3")}, muted {diagnostics.Muted}, mode {diagnostics.EffectiveVolumeMode}");
                     return (sourceDb, outputsDb, diagnostics, settingDb);

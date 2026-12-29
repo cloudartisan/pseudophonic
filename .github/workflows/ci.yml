@@ -117,7 +117,7 @@ jobs:
     name: audio integration (${{ matrix.group }})
     runs-on: windows-2022
     continue-on-error: true
-    timeout-minutes: 12
+    timeout-minutes: 18
     # One job per group of checks: each gets a fresh machine, so a check that upsets
     # the audio drivers cannot spoil, or hide the results of, the others.
     strategy:
@@ -132,31 +132,44 @@ jobs:
             only: volumes,experiments
           - group: notification-lifetime
             only: notification-lifetime
-          # Temporary: find out which combination takes the runner down.
-          - group: probe-tones2
+          # Three Scream devices streaming at once freeze the runner, so the session
+          # checks run on two outputs (left and right).
+          - group: session
+            only: volumes,session
+            outputs: 2
+          - group: volume
+            only: volumes,volume
+            outputs: 2
+          - group: surround
+            only: volumes,surround
+            outputs: 2
+          - group: device-loss
+            only: volumes,device-loss
+            outputs: 2
+          - group: stress
+            only: volumes,stress
+            outputs: 2
+          # Temporary: find out what exactly takes the runner down.
+          - group: probe-tone3only
             only: probe
-            variant: tones2
-          - group: probe-tones3
+            variant: tone3only
+          - group: probe-tones13
+            only: probe
+            variant: tones13
+          - group: probe-tones23
+            only: probe
+            variant: tones23
+          - group: probe-tones3-staggered
+            only: probe
+            variant: tones3-staggered
+          - group: probe-tones3-unicast
             only: probe
             variant: tones3
-          - group: probe-keepalive3
-            only: probe
-            variant: keepalive3
-          - group: probe-session1
-            only: probe
-            variant: session1
-          - group: probe-session2
-            only: probe
-            variant: session2
-          - group: probe-session3
+            unicast: 127.0.0.1
+          - group: probe-session3-unicast
             only: probe
             variant: session3
-          - group: probe-session-cable16
-            only: probe
-            variant: session-cable16
-          - group: probe-session-mixed
-            only: probe
-            variant: session-mixed
+            unicast: 127.0.0.1
     defaults:
       run:
         shell: pwsh
@@ -169,7 +182,7 @@ jobs:
       - name: Install Scream virtual output devices
         id: scream
         timeout-minutes: 5
-        run: ./tools/ci/Install-Scream.ps1 -Instances 3
+        run: ./tools/ci/Install-Scream.ps1 -Instances ${{ matrix.outputs || 3 }} -UnicastIPv4 '${{ matrix.unicast }}'
 
       # The capture source Panphonic reads game audio from.
       - name: Install VB-CABLE
@@ -211,10 +224,11 @@ jobs:
 
       - name: Run the audio integration checks
         if: ${{ !cancelled() }}
-        timeout-minutes: 8
+        timeout-minutes: 12
         env:
           PANPHONIC_INTEGRATION_MMCSS: ${{ matrix.mmcss }}
           PANPHONIC_INTEGRATION_VARIANT: ${{ matrix.variant }}
+          PANPHONIC_INTEGRATION_OUTPUTS: ${{ matrix.outputs || 3 }}
         run: |
           & tests/Panphonic.Integration/bin/Release/net10.0-windows/Panphonic.Integration.exe --out artifacts/integration --only '${{ matrix.only }}'
           exit $LASTEXITCODE

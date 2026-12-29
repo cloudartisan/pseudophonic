@@ -8,7 +8,7 @@ namespace Panphonic.Integration;
 
 internal static class DeviceChecks
 {
-    private static readonly string[] Positions = ["left", "middle", "right"];
+    private static string[] Positions => TestConfig.Positions;
 
     /// <summary>Check 9a: an output device disappears mid-session and comes back.</summary>
     public static void DeviceLoss(Ctx c)
@@ -19,7 +19,7 @@ internal static class DeviceChecks
             return;
         }
         List<string> instances = Pnp.ScreamInstanceIds();
-        if (instances.Count < 3)
+        if (instances.Count < TestConfig.Outputs)
         {
             c.Fail("Scream device nodes", $"found {instances.Count}: {string.Join(", ", instances)}");
             return;
@@ -39,7 +39,7 @@ internal static class DeviceChecks
         bool disabled = false;
         try
         {
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < specs.Length; i++)
             {
                 recorders.Add(LoopbackRecorder.Start(specs[i].Id, Positions[i]));
             }
@@ -78,7 +78,7 @@ internal static class DeviceChecks
             long toneEnd = Clock.NowHns();
             List<string> survivors = new();
             bool othersFine = later.State == SessionState.Running && later.SourceRestarts == 0;
-            for (int i = 0; i < 3; i++)
+            for (int i = 0; i < specs.Length; i++)
             {
                 if (i == lostIndex)
                 {
@@ -115,14 +115,14 @@ internal static class DeviceChecks
                 TestTonePlayer.Play(d.Cable.Id, new TestSignal { FrequencyHz = 500, DurationMs = 500, LevelDb = -12 });
                 Thread.Sleep(350);
                 long to = Clock.NowHns();
-                double[] levels = new double[3];
-                for (int i = 0; i < 3; i++)
+                double[] levels = new double[specs.Length];
+                for (int i = 0; i < specs.Length; i++)
                 {
                     levels[i] = (i == lostIndex ? fresh : recorders[i]).TotalDb(from, to);
                 }
                 SessionDiagnostics final = run.Session.GetDiagnostics();
                 c.Require("audio reaches every output after recovery", levels.All(l => l > -60) && final.State == SessionState.Running,
-                    $"tone level left/middle/right {string.Join(" / ", levels.Select(Fmt.Db))}; session {final.State}, source restarts {final.SourceRestarts}");
+                    $"tone level {TestConfig.Label} {string.Join(" / ", levels.Select(Fmt.Db))}; session {final.State}, source restarts {final.SourceRestarts}");
             }
 
             string lostId = specs[lostIndex].Id;
@@ -148,7 +148,7 @@ internal static class DeviceChecks
 
     private static string States(SessionDiagnostics d)
     {
-        return $"session {d.State}; " + string.Join(", ", d.Outputs.Select((o, i) => $"{Positions[Math.Min(i, 2)]} {o.State}"));
+        return $"session {d.State}; " + string.Join(", ", d.Outputs.Select((o, i) => $"{Positions[Math.Min(i, Positions.Length - 1)]} {o.State}"));
     }
 
     /// <summary>

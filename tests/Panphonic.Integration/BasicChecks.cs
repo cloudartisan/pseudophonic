@@ -94,7 +94,7 @@ internal static class BasicChecks
         c.WriteArtefact("endpoints.txt", AudioHarness.DescribeEndpoints());
 
         int screams = reference.Count(e => e.FriendlyName.Contains("Scream", StringComparison.OrdinalIgnoreCase));
-        c.Require("Scream endpoints", screams >= 3, $"{screams} found, 3 needed");
+        c.Require("Scream endpoints", screams >= TestConfig.Outputs, $"{screams} found, {TestConfig.Outputs} needed");
         c.Soft("form factors", reference.All(e => e.FormFactor != EndpointFormFactor.Unknown), string.Join(", ", reference.Select(e => $"{e.Description}: {e.FormFactor}")));
 
         AudioEndpointInfo? found = results["main thread"].Cable;
@@ -115,7 +115,7 @@ internal static class BasicChecks
         {
             return;
         }
-        foreach (AudioEndpointInfo e in d.Screams.Take(3).Prepend(d.Cable))
+        foreach (AudioEndpointInfo e in d.Screams.Take(TestConfig.Outputs).Prepend(d.Cable))
         {
             using EndpointVolume volume = new(e.Id);
             float before = volume.Scalar;
