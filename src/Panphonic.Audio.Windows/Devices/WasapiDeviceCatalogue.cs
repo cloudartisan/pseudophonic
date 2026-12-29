@@ -8,6 +8,7 @@ public sealed class WasapiDeviceCatalogue : IAudioDeviceCatalogue
     private readonly object _gate = new();
     private IMMDeviceEnumerator? _enumerator;
     private DeviceNotificationClient? _client;
+    private nint _clientReference;
     private bool _disposed;
 
     /// <summary>
@@ -22,14 +23,26 @@ public sealed class WasapiDeviceCatalogue : IAudioDeviceCatalogue
             {
                 IMMDeviceEnumerator? enumerator = Com.CreateEnumerator();
                 DeviceNotificationClient client = new(OnDeviceChange);
-                if (enumerator.RegisterEndpointNotificationCallback(client) >= 0)
+                // Windows does not AddRef the client, so hold a reference for as long as it is registered.
+                nint reference = Com.AddCallbackReference<IMMNotificationClient>(client);
+                bool registered = false;
+                try
                 {
-                    _enumerator = enumerator;
-                    _client = client;
+                    registered = enumerator.RegisterEndpointNotificationCallback(client) >= 0;
                 }
-                else
+                finally
                 {
-                    Com.Release(ref enumerator);
+                    if (registered)
+                    {
+                        _enumerator = enumerator;
+                        _client = client;
+                        _clientReference = reference;
+                    }
+                    else
+                    {
+                        Com.ReleaseCallbackReference(ref reference);
+                        Com.Release(ref enumerator);
+                    }
                 }
             });
         }
@@ -229,6 +242,8 @@ public sealed class WasapiDeviceCatalogue : IAudioDeviceCatalogue
                     _ = _enumerator.UnregisterEndpointNotificationCallback(_client);
                 }
                 Com.Release(ref _enumerator);
+                // Only after unregistering: Windows may call the client until then.
+                Com.ReleaseCallbackReference(ref _clientReference);
                 _client = null;
             });
         }

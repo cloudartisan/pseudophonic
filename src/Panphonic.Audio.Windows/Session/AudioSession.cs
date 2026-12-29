@@ -332,10 +332,13 @@ public sealed class AudioSession : IDisposable
     {
         IMMDeviceEnumerator? enumerator = null;
         DeviceNotificationClient? watcher = null;
+        nint watcherReference = 0;
         try
         {
             enumerator = Com.CreateEnumerator();
             DeviceNotificationClient candidate = new(OnDeviceChange);
+            // Windows does not AddRef the client, so hold a reference for as long as it is registered.
+            watcherReference = Com.AddCallbackReference<IMMNotificationClient>(candidate);
             if (enumerator.RegisterEndpointNotificationCallback(candidate) >= 0)
             {
                 watcher = candidate;
@@ -411,6 +414,8 @@ public sealed class AudioSession : IDisposable
                 }
             }
             Com.Release(ref enumerator);
+            // Only after unregistering: Windows may call the client until then.
+            Com.ReleaseCallbackReference(ref watcherReference);
             SetState(SessionState.Stopped);
         }
     }

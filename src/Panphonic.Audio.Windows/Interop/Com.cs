@@ -58,6 +58,30 @@ internal static class Com
         }
     }
 
+    /// <summary>
+    /// Takes a COM reference on a managed callback object and returns the interface pointer that holds it.
+    /// IMMDeviceEnumerator::RegisterEndpointNotificationCallback does not AddRef the client it is given,
+    /// so the caller must keep the object's COM wrapper alive from before registering until after
+    /// unregistering. Without this reference the wrapper lives only as long as the managed object is
+    /// reachable, and Windows would call into freed memory if the object were collected while registered.
+    /// The pointer is the same one the generated marshaller passes for the same object.
+    /// </summary>
+    public static unsafe nint AddCallbackReference<T>(T callback) where T : class
+    {
+        return (nint)ComInterfaceMarshaller<T>.ConvertToUnmanaged(callback);
+    }
+
+    /// <summary>Gives up a reference taken by <see cref="AddCallbackReference{T}"/> and clears the variable. Safe on zero.</summary>
+    public static void ReleaseCallbackReference(ref nint reference)
+    {
+        nint pointer = reference;
+        reference = 0;
+        if (pointer != 0)
+        {
+            Marshal.Release(pointer);
+        }
+    }
+
     public static IMMDeviceEnumerator CreateEnumerator()
     {
         int hr = NativeMethods.CoCreateInstance(Native.ClsidMMDeviceEnumerator, 0, Native.ClsCtxAll, Native.IidIMMDeviceEnumerator, out nint p);
