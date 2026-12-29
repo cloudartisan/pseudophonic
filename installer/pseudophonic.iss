@@ -154,7 +154,8 @@ end;
 //   1. the kernel service the driver .inf registers (ServiceName "VBAudioVACMME");
 //   2. the uninstall entry VBCABLE_Setup_x64.exe writes ("VB:VBCABLE {...}").
 // Both names were read out of driver pack 46 (the .inf and the strings in the
-// setup program). They have not been confirmed on a live machine. A cable that
+// setup program). CI checks the service name against a runner with the driver
+// installed (tools\ci\Test-VBCableDetection.ps1). A cable that
 // was uninstalled without a restart can still be reported as present.
 function IsVbCableInstalled: Boolean;
 var
@@ -171,6 +172,19 @@ begin
         Result := True;
         Exit;
       end;
+end;
+
+// VB-CABLE only lets other programs listen to what it is playing (WASAPI
+// loopback, which is how Pseudophonic captures) when this value is set. VB-Audio's
+// own setup program does not write it. It is written to the 64-bit view, which is
+// the one the driver reads, and it is left in place on uninstall: it belongs to
+// VB-CABLE and does no harm there.
+procedure EnableVbCableLoopback;
+begin
+  if RegWriteDWordValue(HKLM64, 'SOFTWARE\VB-Audio\Cable', 'VBAudioCableWDM_LoopBack', 1) then
+    Log('VB-CABLE: loopback value written.')
+  else
+    Log('VB-CABLE: the loopback value could not be written.');
 end;
 
 function WantVbCable: Boolean;
@@ -394,8 +408,17 @@ end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if (CurStep = ssPostInstall) and VbCableDownloaded then
+  if CurStep <> ssPostInstall then
+    Exit;
+  if VbCableDownloaded then
+  begin
+    // Before the driver is installed, so that it finds the value when it first loads.
+    EnableVbCableLoopback;
     InstallVbCable;
+  end
+  else if IsVbCableInstalled then
+    // VB-CABLE was already here, or the user installed it by hand: make sure the value is set.
+    EnableVbCableLoopback;
 end;
 
 // VB-Audio states that a restart is needed to finish installing the driver.
