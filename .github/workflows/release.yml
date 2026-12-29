@@ -77,12 +77,12 @@ jobs:
         id: installer
         run: ./tools/Build-Installer.ps1 -Version '${{ steps.version.outputs.version }}'
 
-      # Add -RequireVersionOutput once the app implements --version (see ci.yml).
       - name: Smoke-test the installer
         run: >
           ./tools/ci/Test-Installer.ps1
           -InstallerPath '${{ steps.installer.outputs.installer }}'
           -ExpectedVersion '${{ steps.version.outputs.version }}'
+          -RequireVersionOutput
 
       - name: Generate SHA256SUMS.txt
         run: |

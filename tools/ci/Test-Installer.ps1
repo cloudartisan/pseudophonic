@@ -80,7 +80,7 @@ $displayVersion = Get-RegistryValue -Path $uninstallKey -Name 'DisplayVersion'
 Assert-That ($displayVersion -eq $ExpectedVersion) "the uninstall entry reports version $ExpectedVersion (found '$displayVersion')"
 $runValue = Get-RegistryValue -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run' -Name 'Panphonic'
 # The "Start Panphonic when I sign in" task is ticked by default.
-Assert-That ($runValue -eq "`"$exe`"") "the autostart entry points at the installed executable (found '$runValue')"
+Assert-That ($runValue -eq "`"$exe`" --tray") "the autostart entry starts the installed executable with --tray (found '$runValue')"
 
 if (Test-Path -LiteralPath $exe) {
     # The build stamps the version into the executable's resources, so this check

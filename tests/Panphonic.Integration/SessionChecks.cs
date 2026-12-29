@@ -12,6 +12,12 @@ internal sealed class SessionRun : IDisposable
     public SessionRun(Ctx c, string sourceId, IReadOnlyList<OutputSpec> outputs, EngineOptions engineOptions, AudioSessionOptions? options = null)
     {
         _c = c;
+        if (options == null && Environment.GetEnvironmentVariable("PANPHONIC_INTEGRATION_MMCSS") == "0")
+        {
+            // Diagnostic switch: run the audio threads at normal priority.
+            options = new AudioSessionOptions { UseMmcss = false };
+            c.Log("  MMCSS registration is switched off for this run");
+        }
         Session = new AudioSession(sourceId, outputs, engineOptions, new SyncEngineFactory(), options);
         Session.StateChanged += (_, e) => c.Log($"  session: {e.State}");
         Session.OutputStateChanged += (_, e) => c.Log($"  output '{e.Name}': {e.State}");

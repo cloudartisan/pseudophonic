@@ -99,11 +99,8 @@ jobs:
           retention-days: 14
 
       # Silent install, checks, silent uninstall. VB-CABLE is skipped.
-      # While the app is a stub, an empty answer from "Panphonic.exe --version" is
-      # only a warning. Once the app implements --version, add -RequireVersionOutput
-      # here and in release.yml to make it a hard failure.
       - name: Smoke-test the installer
-        run: ./tools/ci/Test-Installer.ps1 -InstallerPath '${{ steps.installer.outputs.installer }}'
+        run: ./tools/ci/Test-Installer.ps1 -InstallerPath '${{ steps.installer.outputs.installer }}' -RequireVersionOutput
 
       - name: Upload installer logs
         if: ${{ !cancelled() }}
@@ -117,10 +114,37 @@ jobs:
   # Experimental: proves that virtual audio devices can be installed on a hosted
   # runner and that WASAPI sees them. Allowed to fail without failing the run.
   audio-integration:
-    name: audio integration (experimental)
+    name: audio integration (${{ matrix.group }})
     runs-on: windows-2022
     continue-on-error: true
-    timeout-minutes: 55
+    timeout-minutes: 20
+    # One job per group of checks: each gets a fresh machine, so a check that upsets
+    # the audio drivers cannot spoil, or hide the results of, the others.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - group: basics
+            only: structs,enumeration,volumes
+          - group: tone
+            only: volumes,tone
+          - group: experiments
+            only: volumes,experiments
+          - group: session
+            only: volumes,session
+          - group: session-no-mmcss
+            only: volumes,session
+            mmcss: '0'
+          - group: volume
+            only: volumes,volume
+          - group: surround
+            only: volumes,surround
+          - group: device-loss
+            only: volumes,device-loss
+          - group: notification-lifetime
+            only: notification-lifetime
+          - group: stress
+            only: volumes,stress
     defaults:
       run:
         shell: pwsh
@@ -167,24 +191,50 @@ jobs:
       # Panphonic's own end-to-end checks: enumeration, a real session from VB-CABLE to
       # the three Scream outputs, direction, alignment, volume, 5.1, device loss and
       # lifetime stress. The runner starts one child process per check, so a crash or a
-      # hang in one check is reported and the rest still run. It writes its result table
-      # to the job summary and exits non-zero when a required check fails.
+      # hang in a check is reported as such. It writes its result table to the job
+      # summary and exits non-zero when a required check fails.
       - name: Build the integration runner
         if: ${{ !cancelled() }}
         run: dotnet build tests/Panphonic.Integration -c Release
 
       - name: Run the audio integration checks
         if: ${{ !cancelled() }}
-        timeout-minutes: 40
+        timeout-minutes: 14
+        env:
+          PANPHONIC_INTEGRATION_MMCSS: ${{ matrix.mmcss }}
         run: |
-          & tests/Panphonic.Integration/bin/Release/net10.0-windows/Panphonic.Integration.exe --out artifacts/integration
+          & tests/Panphonic.Integration/bin/Release/net10.0-windows/Panphonic.Integration.exe --out artifacts/integration --only '${{ matrix.only }}'
           exit $LASTEXITCODE
+
+      # The published app itself, against the same virtual devices.
+      - name: Publish the app and run its device listing and diagnostics
+        if: ${{ !cancelled() && matrix.group == 'basics' }}
+        timeout-minutes: 10
+        run: |
+          dotnet publish src/Panphonic.App -c Release -r win-x64 --self-contained true "-p:PublishSingleFile=true" "-p:IncludeNativeLibrariesForSelfExtract=true" -o artifacts/publish
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $exe = @(Get-ChildItem -Path artifacts/publish -Filter '*.exe')[0].FullName
+          New-Item -ItemType Directory -Force -Path artifacts/integration | Out-Null
+          $report = Join-Path (Resolve-Path artifacts/integration) 'app-diagnose.txt'
+          Write-Host "> $exe --list-devices"
+          $devices = & $exe --list-devices
+          $listCode = $LASTEXITCODE
+          $devices | Out-Host
+          $devices | Out-File -FilePath artifacts/integration/app-list-devices.txt -Encoding utf8
+          Write-Host "> $exe --diagnose $report"
+          & $exe --diagnose $report | Out-Host
+          $diagnoseCode = $LASTEXITCODE
+          if (Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report | Out-Host }
+          if ($listCode -ne 0) { throw "--list-devices exited with code $listCode." }
+          if ($diagnoseCode -ne 0) { throw "--diagnose exited with code $diagnoseCode." }
+          if (-not (Test-Path -LiteralPath $report) -or (Get-Item -LiteralPath $report).Length -eq 0) { throw '--diagnose did not write its report.' }
+          if (-not ($devices -join "`n").Contains('Scream')) { throw '--list-devices did not list the Scream devices.' }
 
       - name: Upload diagnostics and captured audio
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@v7
         with:
-          name: audio-integration
+          name: audio-integration-${{ matrix.group }}
           path: artifacts/integration/
           if-no-files-found: warn
           retention-days: 14
