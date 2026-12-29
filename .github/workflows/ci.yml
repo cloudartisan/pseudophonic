@@ -1,0 +1,177 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
+
+jobs:
+  core:
+    name: core (ubuntu)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-core-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.*.props', '**/Directory.*.targets', '**/global.json') }}
+          restore-keys: |
+            nuget-core-${{ runner.os }}-
+
+      - name: Test the platform-independent core
+        run: dotnet test tests/Panphonic.Core.Tests -c Release
+
+  windows:
+    name: windows (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    # windows-2025 is informational for now: it must not turn the run red.
+    continue-on-error: ${{ matrix.experimental }}
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-2022
+            experimental: false
+          - os: windows-2025
+            experimental: true
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-windows-${{ runner.os }}-${{ hashFiles('**/*.csproj', '**/Directory.*.props', '**/Directory.*.targets', '**/global.json') }}
+          restore-keys: |
+            nuget-windows-${{ runner.os }}-
+
+      - name: Build the solution
+        run: dotnet build Panphonic.slnx -c Release
+
+      - name: Run all tests
+        run: dotnet test Panphonic.slnx -c Release --no-build
+
+      - name: Publish the app (self-contained, single file, win-x64)
+        run: >
+          dotnet publish src/Panphonic.App/Panphonic.App.csproj
+          -c Release -r win-x64 --self-contained true
+          "-p:PublishSingleFile=true"
+          "-p:IncludeNativeLibrariesForSelfExtract=true"
+          -o artifacts/publish
+
+      - name: Build the installer
+        id: installer
+        run: ./tools/Build-Installer.ps1
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@v7
+        with:
+          name: panphonic-installer-${{ matrix.os }}
+          path: ${{ steps.installer.outputs.installer }}
+          if-no-files-found: error
+          retention-days: 14
+
+      # Silent install, checks, silent uninstall. VB-CABLE is skipped.
+      # While the app is a stub, an empty answer from "Panphonic.exe --version" is
+      # only a warning. Once the app implements --version, add -RequireVersionOutput
+      # here and in release.yml to make it a hard failure.
+      - name: Smoke-test the installer
+        run: ./tools/ci/Test-Installer.ps1 -InstallerPath '${{ steps.installer.outputs.installer }}'
+
+      - name: Upload installer logs
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: installer-logs-${{ matrix.os }}
+          path: artifacts/installer/logs/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  # Experimental: proves that virtual audio devices can be installed on a hosted
+  # runner and that WASAPI sees them. Allowed to fail without failing the run.
+  audio-integration:
+    name: audio integration (experimental)
+    runs-on: windows-2022
+    continue-on-error: true
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      # Fake output devices standing in for monitor speakers. The step timeout is the
+      # backstop for a driver prompt nobody can see. Each devcon call inside the
+      # script has its own, shorter timeout as well.
+      - name: Install Scream virtual output devices
+        id: scream
+        timeout-minutes: 5
+        run: ./tools/ci/Install-Scream.ps1 -Instances 3
+
+      # The capture source Panphonic reads game audio from.
+      - name: Install VB-CABLE
+        id: vbcable
+        if: ${{ !cancelled() }}
+        timeout-minutes: 8
+        run: ./tools/ci/Install-VBCable.ps1
+
+      - name: Wait for audio endpoints and list them
+        id: endpoints
+        if: ${{ !cancelled() }}
+        run: ./tools/ci/Show-AudioEndpoints.ps1 -MinRender 1 -MinCapture 0 -TimeoutSeconds 60
+
+      - uses: actions/setup-dotnet@v6
+        if: ${{ !cancelled() }}
+        with:
+          dotnet-version: 10.0.x
+
+      # Goes beyond Plug and Play: activates an IAudioClient on every active endpoint
+      # and reads its mix format, which needs a running audio engine.
+      - name: Probe the endpoints through WASAPI
+        if: ${{ !cancelled() }}
+        run: |
+          $report = dotnet run --project tools/ci/WasapiProbe -c Release -- --min-render 1
+          $code = $LASTEXITCODE
+          $report | Out-Host
+          "### Audio endpoints (WASAPI view)`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          $report | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          exit $code
+
+      # PLACEHOLDER: Panphonic's own end-to-end check goes here once the app exists.
+      # Planned shape:
+      #   1. dotnet publish src/Panphonic.App (as in the "windows" job).
+      #   2. artifacts/publish/Panphonic.exe --diagnose artifacts/diagnose.txt
+      #   3. Fail unless the report shows VB-CABLE as the capture source and the Scream
+      #      endpoints as outputs. Append the report to $env:GITHUB_STEP_SUMMARY.
+      #   4. Later: dotnet test tests/Panphonic.Integration (play a test signal into
+      #      VB-CABLE and check it arrives, in sync, at every output).
+      - name: Panphonic diagnose and integration tests (placeholder)
+        if: ${{ !cancelled() }}
+        run: Write-Host 'Not implemented yet. See the comment above this step in ci.yml.'
