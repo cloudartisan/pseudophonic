@@ -115,6 +115,22 @@ Other switches: `--list-devices`, `--version`, `--help`.
 Settings are kept in `%AppData%\Pseudophonic`. Logs are in
 `%LocalAppData%\Pseudophonic\logs`.
 
+## Known limitations
+
+- **Not yet heard on real monitors.** Timing and panning are tuned by
+  measurement on virtual devices. Expect to use the delay sliders.
+- **The PC may not go to sleep by itself** while Pseudophonic is enabled,
+  because it keeps sound streams open. Choose Disable in the tray menu, or put
+  the PC to sleep by hand.
+- **Windows may freeze the Pseudophonic window for a moment** while a sleeping
+  monitor wakes.
+- **Mixing device types** (a monitor and a USB or Bluetooth speaker) can leave
+  them a few milliseconds apart until the delay slider is adjusted.
+- **Moving a delay slider** interrupts the sound for about a second.
+- **"No sound, green icon" after installing.** Run the Pseudophonic installer
+  again and restart Windows. It repairs a VB-CABLE setting that sound capture
+  depends on.
+
 ## Uninstall
 
 Use **Settings, Apps** and remove Pseudophonic. Then set your usual device as
