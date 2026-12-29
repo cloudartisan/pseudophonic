@@ -132,44 +132,36 @@ jobs:
             only: volumes,experiments
           - group: notification-lifetime
             only: notification-lifetime
-          # Three Scream devices streaming at once freeze the runner, so the session
-          # checks run on two outputs (left and right).
-          - group: session
-            only: volumes,session
+          # Temporary: several Scream devices streaming at once freeze the runner.
+          # Find out whether several VB-CABLE instances can stand in for them.
+          - group: probe-scream2-long-a
+            only: probe
+            variant: scream2-long
             outputs: 2
-          - group: volume
-            only: volumes,volume
+          - group: probe-scream2-long-b
+            only: probe
+            variant: scream2-long
             outputs: 2
-          - group: surround
-            only: volumes,surround
-            outputs: 2
-          - group: device-loss
-            only: volumes,device-loss
-            outputs: 2
-          - group: stress
-            only: volumes,stress
-            outputs: 2
-          # Temporary: find out what exactly takes the runner down.
-          - group: probe-tone3only
+          - group: probe-vb-mixed-a
             only: probe
-            variant: tone3only
-          - group: probe-tones13
+            variant: vb-mixed
+            outputs: 1
+            cables: 3
+          - group: probe-vb-mixed-b
             only: probe
-            variant: tones13
-          - group: probe-tones23
+            variant: vb-mixed
+            outputs: 1
+            cables: 3
+          - group: probe-vb-pure-a
             only: probe
-            variant: tones23
-          - group: probe-tones3-staggered
+            variant: vb-pure
+            outputs: 1
+            cables: 4
+          - group: probe-vb-pure-b
             only: probe
-            variant: tones3-staggered
-          - group: probe-tones3-unicast
-            only: probe
-            variant: tones3
-            unicast: 127.0.0.1
-          - group: probe-session3-unicast
-            only: probe
-            variant: session3
-            unicast: 127.0.0.1
+            variant: vb-pure
+            outputs: 1
+            cables: 4
     defaults:
       run:
         shell: pwsh
@@ -189,7 +181,7 @@ jobs:
         id: vbcable
         if: ${{ !cancelled() }}
         timeout-minutes: 8
-        run: ./tools/ci/Install-VBCable.ps1
+        run: ./tools/ci/Install-VBCable.ps1 -Instances ${{ matrix.cables || 1 }}
 
       - name: Wait for audio endpoints and list them
         id: endpoints
