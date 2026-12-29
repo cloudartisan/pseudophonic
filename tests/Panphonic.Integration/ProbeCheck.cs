@@ -5,14 +5,15 @@ namespace Panphonic.Integration;
 
 /// <summary>
 /// Small, separately selectable experiments for finding out which combination of devices and streams
-/// a machine cannot cope with. The variant comes from the PANPHONIC_INTEGRATION_VARIANT variable.
-/// Not part of the normal run.
+/// a machine cannot cope with. The variant comes from the AUDIO_INTEGRATION_VARIANT variable.
+/// Not part of the normal run: name it with "--only probe". These probes are what showed that several
+/// Scream devices cannot play at once unless the driver's network sending is switched off.
 /// </summary>
 internal static class ProbeCheck
 {
     public static void Run(Ctx c)
     {
-        string variant = Environment.GetEnvironmentVariable("PANPHONIC_INTEGRATION_VARIANT") ?? "";
+        string variant = Environment.GetEnvironmentVariable("AUDIO_INTEGRATION_VARIANT") ?? "";
         TestDevices? d = TestDevices.Resolve(c, 1);
         if (d == null)
         {

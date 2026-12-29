@@ -12,7 +12,7 @@ internal sealed class SessionRun : IDisposable
     public SessionRun(Ctx c, string sourceId, IReadOnlyList<OutputSpec> outputs, EngineOptions engineOptions, AudioSessionOptions? options = null)
     {
         _c = c;
-        if (options == null && Environment.GetEnvironmentVariable("PANPHONIC_INTEGRATION_MMCSS") == "0")
+        if (options == null && Environment.GetEnvironmentVariable("AUDIO_INTEGRATION_MMCSS") == "0")
         {
             // Diagnostic switch: run the audio threads at normal priority.
             options = new AudioSessionOptions { UseMmcss = false };

@@ -11,9 +11,8 @@
     Version the installed application must carry. Defaults to the version in the
     installer's file name.
 .PARAMETER RequireVersionOutput
-    Fail if "Panphonic.exe --version" prints nothing. Leave it off while the
-    application is still a stub that ignores its arguments. With the switch off,
-    an empty answer is only a warning, but a wrong answer always fails.
+    Fail if "Panphonic.exe --version" prints nothing. The workflows pass it. With
+    the switch off, an empty answer is only a warning, but a wrong answer always fails.
 .PARAMETER LogDir
     Where the Inno Setup install and uninstall logs are written.
 #>
@@ -83,8 +82,7 @@ $runValue = Get-RegistryValue -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVer
 Assert-That ($runValue -eq "`"$exe`" --tray") "the autostart entry starts the installed executable with --tray (found '$runValue')"
 
 if (Test-Path -LiteralPath $exe) {
-    # The build stamps the version into the executable's resources, so this check
-    # works even while the application is a stub.
+    # The build stamps the version into the executable's resources.
     $productVersion = (Get-Item -LiteralPath $exe).VersionInfo.ProductVersion
     Assert-That ("$productVersion".StartsWith($ExpectedVersion)) "the executable's product version starts with $ExpectedVersion (found '$productVersion')"
 
@@ -100,7 +98,7 @@ if (Test-Path -LiteralPath $exe) {
             Assert-That $false '"Panphonic.exe --version" prints the version'
         }
         else {
-            Write-Host '::warning::Panphonic.exe --version printed nothing. Fine while the application is a stub. Pass -RequireVersionOutput to Test-Installer.ps1 once --version is implemented.'
+            Write-Host '::warning::Panphonic.exe --version printed nothing. Pass -RequireVersionOutput to Test-Installer.ps1 to make this a failure.'
         }
     }
     else {

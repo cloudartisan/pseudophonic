@@ -297,13 +297,13 @@ internal static class Shell
 }
 
 /// <summary>
-/// How many outputs the session checks use. Three is the real arrangement. The CI job can ask for two,
-/// because three Scream devices streaming at once freeze a GitHub runner.
+/// How many outputs the session checks use. Three is the real arrangement and the default. Setting
+/// AUDIO_INTEGRATION_OUTPUTS to 2 runs them on a left and a right output only.
 /// </summary>
 internal static class TestConfig
 {
     public static int Outputs { get; } =
-        int.TryParse(Environment.GetEnvironmentVariable("PANPHONIC_INTEGRATION_OUTPUTS"), out int n) && n is 2 or 3 ? n : 3;
+        int.TryParse(Environment.GetEnvironmentVariable("AUDIO_INTEGRATION_OUTPUTS"), out int n) && n is 2 or 3 ? n : 3;
 
     public static string[] Positions { get; } = Outputs == 2 ? ["left", "right"] : ["left", "middle", "right"];
 

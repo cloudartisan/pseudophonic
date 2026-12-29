@@ -239,7 +239,7 @@ internal static class Program
     {
         StringBuilder text = new();
         int failed = rows.Count(r => r.Status == Status.Fail && r.Required);
-        text.AppendLine("### Panphonic audio integration");
+        text.AppendLine("### Audio integration checks");
         text.AppendLine();
         text.AppendLine(string.Create(CultureInfo.InvariantCulture,
             $"{rows.Count(r => r.Status == Status.Pass)} passed, {failed} failed, {rows.Count(r => r.Status == Status.Warn)} warnings, {rows.Count(r => r.Status == Status.Skip)} skipped, in {elapsed.TotalSeconds:F0} s. Required checks fail the run; soft checks (timing-sensitive) only warn."));
