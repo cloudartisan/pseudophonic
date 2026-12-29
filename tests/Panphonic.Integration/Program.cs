@@ -34,6 +34,12 @@ internal static class Program
         new("stress", "10. Lifetime stress", 360, DeviceChecks.Stress),
     ];
 
+    // Run only when named with --only.
+    private static readonly CheckDefinition[] OptionalChecks =
+    [
+        new("probe", "Diagnostic probe", 120, ProbeCheck.Run),
+    ];
+
     [MTAThread]
     private static int Main(string[] args)
     {
@@ -87,7 +93,7 @@ internal static class Program
 
     private static int RunChild(string id, string outDir)
     {
-        CheckDefinition? check = Checks.FirstOrDefault(c => c.Id == id);
+        CheckDefinition? check = Checks.Concat(OptionalChecks).FirstOrDefault(c => c.Id == id);
         if (check == null)
         {
             Console.Error.WriteLine($"Unknown check: {id}");
@@ -125,12 +131,11 @@ internal static class Program
         List<Row> rows = new();
         string self = Environment.ProcessPath ?? throw new InvalidOperationException("The process path is unknown.");
         Stopwatch total = Stopwatch.StartNew();
-        foreach (CheckDefinition check in Checks)
+        IEnumerable<CheckDefinition> selected = only == null
+            ? Checks
+            : Checks.Concat(OptionalChecks).Where(c => only.Contains(c.Id));
+        foreach (CheckDefinition check in selected)
         {
-            if (only != null && !only.Contains(check.Id))
-            {
-                continue;
-            }
             // Row files from an earlier run must not be mistaken for this run's results.
             File.Delete(Ctx.RowsPath(outDir, check.Id));
             Emit("");

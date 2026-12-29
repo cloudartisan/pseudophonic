@@ -117,7 +117,7 @@ jobs:
     name: audio integration (${{ matrix.group }})
     runs-on: windows-2022
     continue-on-error: true
-    timeout-minutes: 20
+    timeout-minutes: 12
     # One job per group of checks: each gets a fresh machine, so a check that upsets
     # the audio drivers cannot spoil, or hide the results of, the others.
     strategy:
@@ -130,21 +130,33 @@ jobs:
             only: volumes,tone
           - group: experiments
             only: volumes,experiments
-          - group: session
-            only: volumes,session
-          - group: session-no-mmcss
-            only: volumes,session
-            mmcss: '0'
-          - group: volume
-            only: volumes,volume
-          - group: surround
-            only: volumes,surround
-          - group: device-loss
-            only: volumes,device-loss
           - group: notification-lifetime
             only: notification-lifetime
-          - group: stress
-            only: volumes,stress
+          # Temporary: find out which combination takes the runner down.
+          - group: probe-tones2
+            only: probe
+            variant: tones2
+          - group: probe-tones3
+            only: probe
+            variant: tones3
+          - group: probe-keepalive3
+            only: probe
+            variant: keepalive3
+          - group: probe-session1
+            only: probe
+            variant: session1
+          - group: probe-session2
+            only: probe
+            variant: session2
+          - group: probe-session3
+            only: probe
+            variant: session3
+          - group: probe-session-cable16
+            only: probe
+            variant: session-cable16
+          - group: probe-session-mixed
+            only: probe
+            variant: session-mixed
     defaults:
       run:
         shell: pwsh
@@ -199,9 +211,10 @@ jobs:
 
       - name: Run the audio integration checks
         if: ${{ !cancelled() }}
-        timeout-minutes: 14
+        timeout-minutes: 8
         env:
           PANPHONIC_INTEGRATION_MMCSS: ${{ matrix.mmcss }}
+          PANPHONIC_INTEGRATION_VARIANT: ${{ matrix.variant }}
         run: |
           & tests/Panphonic.Integration/bin/Release/net10.0-windows/Panphonic.Integration.exe --out artifacts/integration --only '${{ matrix.only }}'
           exit $LASTEXITCODE
@@ -216,14 +229,14 @@ jobs:
           $exe = @(Get-ChildItem -Path artifacts/publish -Filter '*.exe')[0].FullName
           New-Item -ItemType Directory -Force -Path artifacts/integration | Out-Null
           $report = Join-Path (Resolve-Path artifacts/integration) 'app-diagnose.txt'
+          $list = Join-Path (Resolve-Path artifacts/integration) 'app-list-devices.txt'
+          # The app is a Windows-subsystem program, so wait for it explicitly and let it write to files.
           Write-Host "> $exe --list-devices"
-          $devices = & $exe --list-devices
-          $listCode = $LASTEXITCODE
+          $listCode = (Start-Process -FilePath $exe -ArgumentList '--list-devices' -Wait -PassThru -NoNewWindow -RedirectStandardOutput $list).ExitCode
+          $devices = @(Get-Content -LiteralPath $list)
           $devices | Out-Host
-          $devices | Out-File -FilePath artifacts/integration/app-list-devices.txt -Encoding utf8
           Write-Host "> $exe --diagnose $report"
-          & $exe --diagnose $report | Out-Host
-          $diagnoseCode = $LASTEXITCODE
+          $diagnoseCode = (Start-Process -FilePath $exe -ArgumentList '--diagnose', "`"$report`"" -Wait -PassThru -NoNewWindow).ExitCode
           if (Test-Path -LiteralPath $report) { Get-Content -LiteralPath $report | Out-Host }
           if ($listCode -ne 0) { throw "--list-devices exited with code $listCode." }
           if ($diagnoseCode -ne 0) { throw "--diagnose exited with code $diagnoseCode." }
