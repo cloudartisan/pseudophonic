@@ -60,7 +60,7 @@ internal sealed class WizardForm : Form
     {
         _host = host;
         _model = new WizardModel(host.Config, host.Settings, host.Autostart.State);
-        _model.UpdateDevices(host.ReadEndpoints());
+        _model.UpdateDevices(host.ReadEndpoints(), LoopbackSwitchReader.Read());
 
         SuspendLayout();
         AutoScaleDimensions = new SizeF(96F, 96F);
@@ -344,9 +344,11 @@ internal sealed class WizardForm : Form
         switch (_model.Page)
         {
             case WizardPage.Cable:
-                _cableStatus.Text = _model.Cable.Installed
-                    ? $"VB-CABLE is installed: {_model.Cable.CableName}. Choose Next."
-                    : "VB-CABLE is not installed yet.";
+                _cableStatus.Text = !_model.Cable.Installed
+                    ? "VB-CABLE is not installed yet."
+                    : _model.Cable.NeedsRepair
+                        ? SetupChecks.RepairAdvice
+                        : $"VB-CABLE is installed: {_model.Cable.CableName}. Choose Next.";
                 _cableSteps.Visible = !_model.Cable.Installed;
                 break;
             case WizardPage.DefaultDevice:
@@ -684,7 +686,7 @@ internal sealed class WizardForm : Form
 
     private void ReloadDevices()
     {
-        _model.UpdateDevices(_host.ReadEndpoints());
+        _model.UpdateDevices(_host.ReadEndpoints(), LoopbackSwitchReader.Read());
         RefreshPage();
     }
 
@@ -697,7 +699,7 @@ internal sealed class WizardForm : Form
 
         // Do not rebuild a list the user may be half way through clicking, unless it has really changed.
         string before = Snapshot();
-        _model.UpdateDevices(_host.ReadEndpoints());
+        _model.UpdateDevices(_host.ReadEndpoints(), LoopbackSwitchReader.Read());
         if (_model.Page is WizardPage.Cable or WizardPage.DefaultDevice || before != Snapshot())
         {
             RefreshPage();

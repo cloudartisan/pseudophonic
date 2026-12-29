@@ -36,6 +36,40 @@ public class WizardModelTests
     }
 
     [Fact]
+    public void MissingLoopbackSettingNeedsRepair()
+    {
+        Assert.False(SetupChecks.Evaluate(Devices.ThreeMonitorRig(), null, LoopbackSwitch.On).NeedsRepair);
+        Assert.False(SetupChecks.Evaluate(Devices.ThreeMonitorRig(), null, LoopbackSwitch.Unknown).NeedsRepair);
+
+        CableCheck missing = SetupChecks.Evaluate(Devices.ThreeMonitorRig(), null, LoopbackSwitch.Missing);
+        Assert.True(missing.NeedsRepair);
+        Assert.False(missing.AllGood);
+
+        // With no cable there is nothing to repair: installing it comes first.
+        Assert.False(SetupChecks.Evaluate([Devices.Monitor("{m1}")], null, LoopbackSwitch.Missing).NeedsRepair);
+    }
+
+    [Fact]
+    public void LoopbackSettingIsReadFromTheRawRegistryValue()
+    {
+        Assert.Equal(LoopbackSwitch.Missing, LoopbackSwitchReader.Interpret(null));
+        Assert.Equal(LoopbackSwitch.Missing, LoopbackSwitchReader.Interpret(0));
+        Assert.Equal(LoopbackSwitch.On, LoopbackSwitchReader.Interpret(1));
+        Assert.Equal(LoopbackSwitch.Unknown, LoopbackSwitchReader.Interpret("1"));
+    }
+
+    [Fact]
+    public void WizardModelCarriesTheLoopbackSetting()
+    {
+        var model = new WizardModel(new PseudophonicConfig(), new AppSettings(), AutostartState.Off);
+        model.UpdateDevices(Devices.ThreeMonitorRig(), LoopbackSwitch.Missing);
+        Assert.True(model.Cable.NeedsRepair);
+
+        // It warns but does not block: the user can still finish set-up.
+        Assert.True(model.CanGoNext);
+    }
+
+    [Fact]
     public void SixteenChannelCableAloneDoesNotCountAsInstalled()
     {
         Assert.False(SetupChecks.Evaluate([Devices.Cable16(), Devices.Monitor("{m1}")]).Installed);

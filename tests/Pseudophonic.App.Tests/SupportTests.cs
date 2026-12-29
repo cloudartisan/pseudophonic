@@ -121,6 +121,25 @@ public class ProblemNotifierTests
     private static AppStatus Status(AppStateKind kind) => new() { Kind = kind };
 
     [Fact]
+    public void ADifferentDefaultDeviceIsMentionedOnce()
+    {
+        var notifier = new ProblemNotifier(_clock.Read);
+        AppStatus elsewhere = new() { Kind = AppStateKind.Running, OtherDefaultName = "Headphones" };
+        Assert.Null(notifier.Observe(Status(AppStateKind.Running)));
+        Assert.Null(notifier.Observe(elsewhere));
+        _clock.Advance(TimeSpan.FromSeconds(20));
+        Assert.Equal(elsewhere.Detail, notifier.Observe(elsewhere));
+        _clock.Advance(TimeSpan.FromHours(1));
+        Assert.Null(notifier.Observe(elsewhere));
+
+        // Put right and then wrong again: that is news.
+        Assert.Null(notifier.Observe(Status(AppStateKind.Running)));
+        Assert.Null(notifier.Observe(elsewhere));
+        _clock.Advance(TimeSpan.FromSeconds(20));
+        Assert.NotNull(notifier.Observe(elsewhere));
+    }
+
+    [Fact]
     public void BriefProblemsAreNeverMentioned()
     {
         var notifier = new ProblemNotifier(_clock.Read);
@@ -258,6 +277,13 @@ public class StatusFormatterTests
             Assert.False(string.IsNullOrWhiteSpace(status.Summary));
             Assert.False(string.IsNullOrWhiteSpace(status.Detail));
             Assert.True(status.Summary.Length <= 60);
+
+            foreach (AppStatus noticed in new[] { status with { OtherDefaultName = "Headphones" }, status with { CableSettingMissing = true } })
+            {
+                Assert.False(string.IsNullOrWhiteSpace(noticed.Summary));
+                Assert.False(string.IsNullOrWhiteSpace(noticed.Detail));
+                Assert.True(noticed.Summary.Length <= 49, "the tooltip holds 63 characters including \"Pseudophonic: \"");
+            }
         }
     }
 }
@@ -332,7 +358,22 @@ public class CliRunnerTests
         Assert.StartsWith("Pseudophonic 1.2.3+test diagnostics", text);
         Assert.Contains("Speakers (VB-Audio Virtual Cable)", text);
         Assert.Contains("No configuration has been saved yet.", text);
+        Assert.DoesNotContain("VB-CABLE capture setting", text);
         Assert.False(ran);
+    }
+
+    [Fact]
+    public void DiagnoseReportsTheCableCaptureSetting()
+    {
+        using var folder = new TempFolder();
+        var paths = new AppPaths(folder.File("config.json"), folder.File("settings.json"), folder.File("logs"));
+        foreach ((LoopbackSwitch state, string expected) in new[] { (LoopbackSwitch.On, "present"), (LoopbackSwitch.Missing, "MISSING"), (LoopbackSwitch.Unknown, "could not be read") })
+        {
+            var runner = new CliRunner(() => new FakeCatalogue { Endpoints = Devices.ThreeMonitorRig() }, paths, "1.2.3+test", null, () => state);
+            string report = folder.File("report.txt");
+            Assert.Equal(0, Run(runner, "--diagnose", report).Code);
+            Assert.Contains($"VB-CABLE capture setting (VBAudioCableWDM_LoopBack): {expected}", File.ReadAllText(report));
+        }
     }
 
     [Fact]

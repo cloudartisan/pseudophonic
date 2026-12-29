@@ -24,6 +24,7 @@ public sealed class SessionController : IDisposable
     private readonly IAudioSessionFactory _factory;
     private readonly Action<string> _log;
     private readonly Func<DateTime> _clock;
+    private readonly Func<LoopbackSwitch> _readLoopback;
     private readonly object _gate = new();
 
     private PseudophonicConfig _config = new();
@@ -38,6 +39,9 @@ public sealed class SessionController : IDisposable
     private DateTime _failedAt;
     private DateTime _lastScan;
     private string? _lastError;
+    private string _sourceLabel = "VB-CABLE";
+    private string? _otherDefaultName;
+    private bool _cableSettingMissing;
     private AppStatus _status = new() { Kind = AppStateKind.NeedsSetup };
     private bool _disposed;
 
@@ -45,7 +49,8 @@ public sealed class SessionController : IDisposable
         IAudioDeviceCatalogue catalogue,
         IAudioSessionFactory factory,
         Action<string>? log = null,
-        Func<DateTime>? clock = null)
+        Func<DateTime>? clock = null,
+        Func<LoopbackSwitch>? readLoopback = null)
     {
         ArgumentNullException.ThrowIfNull(catalogue);
         ArgumentNullException.ThrowIfNull(factory);
@@ -53,6 +58,7 @@ public sealed class SessionController : IDisposable
         _factory = factory;
         _log = log ?? (_ => { });
         _clock = clock ?? (() => DateTime.UtcNow);
+        _readLoopback = readLoopback ?? (() => LoopbackSwitch.Unknown);
     }
 
     /// <summary>Raised when <see cref="Status"/> changes. May arrive on any thread.</summary>
@@ -208,6 +214,8 @@ public sealed class SessionController : IDisposable
             {
                 _problem = PlanProblem.None;
                 _failed = false;
+                _otherDefaultName = null;
+                _cableSettingMissing = false;
             }
 
             Publish();
@@ -216,9 +224,13 @@ public sealed class SessionController : IDisposable
 
         IReadOnlyList<AudioEndpointInfo> endpoints = ReadEndpoints();
         PlanResult result = SessionPlanner.Build(_config, _settings, endpoints);
+        (string sourceLabel, string? otherDefault, bool settingMissing) = LookOutside(result.Plan, endpoints);
         lock (_gate)
         {
             _lastScan = _clock();
+            _sourceLabel = sourceLabel;
+            _otherDefaultName = otherDefault;
+            _cableSettingMissing = settingMissing;
         }
 
         if (result.Plan is not { } plan)
@@ -411,6 +423,35 @@ public sealed class SessionController : IDisposable
         Publish();
     }
 
+    /// <summary>
+    /// Looks at the two things outside the session that can leave it with nothing to play: Windows
+    /// sending its sound to a device other than the source, and the VB-CABLE capture setting.
+    /// </summary>
+    private (string SourceLabel, string? OtherDefaultName, bool CableSettingMissing) LookOutside(
+        SessionPlan? plan,
+        IReadOnlyList<AudioEndpointInfo> endpoints)
+    {
+        if (plan == null)
+        {
+            return ("VB-CABLE", null, false);
+        }
+
+        AudioEndpointInfo? source = endpoints.FirstOrDefault(e => DeviceClassifier.SameId(e.Id, plan.SourceId));
+        if (source == null)
+        {
+            // The source is not there at all. The session says so itself.
+            return ("VB-CABLE", null, false);
+        }
+
+        string label = source.IsVirtualCable ? "VB-CABLE" : source.FriendlyName;
+        AudioEndpointInfo? defaultDevice = endpoints.FirstOrDefault(e => e.IsDefault);
+        string? other = defaultDevice != null && !DeviceClassifier.SameId(defaultDevice.Id, source.Id)
+            ? defaultDevice.FriendlyName
+            : null;
+        bool missing = source.IsVirtualCable && _readLoopback() == LoopbackSwitch.Missing;
+        return (label, other, missing);
+    }
+
     private IReadOnlyList<AudioEndpointInfo> ReadEndpoints()
     {
         try
@@ -496,6 +537,9 @@ public sealed class SessionController : IDisposable
             SourceChannels = _sourceChannels,
             SourceName = _plan?.SourceName ?? "",
             LastError = _lastError,
+            SourceLabel = _sourceLabel,
+            OtherDefaultName = _otherDefaultName,
+            CableSettingMissing = _cableSettingMissing,
         };
     }
 
@@ -504,5 +548,8 @@ public sealed class SessionController : IDisposable
         && a.SourceChannels == b.SourceChannels
         && a.SourceName == b.SourceName
         && a.LastError == b.LastError
+        && a.SourceLabel == b.SourceLabel
+        && a.OtherDefaultName == b.OtherDefaultName
+        && a.CableSettingMissing == b.CableSettingMissing
         && a.Outputs.SequenceEqual(b.Outputs);
 }

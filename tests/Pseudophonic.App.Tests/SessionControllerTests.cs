@@ -324,6 +324,68 @@ public class SessionControllerTests
     }
 
     [Fact]
+    public void WarnsWhenWindowsPlaysToAnotherDevice()
+    {
+        using SessionController controller = Create();
+        controller.Apply(Devices.ThreeMonitorConfig(), new AppSettings());
+        _factory.Last.RunAll();
+        Assert.Equal(StatusNotice.None, controller.Status.Notice);
+        Assert.Equal(IconState.Running, controller.Status.Icon);
+
+        // The user picks the headphones as the Windows default device.
+        _catalogue.Endpoints = [Devices.Cable(isDefault: false), Devices.Cable16(), Devices.Monitor("{m1}"), Devices.Monitor("{m2}"), Devices.Monitor("{m3}"), Devices.Headphones(isDefault: true)];
+        int before = _statusChanges;
+        controller.Refresh();
+        Assert.Single(_factory.Created);
+        Assert.Equal(AppStateKind.Running, controller.Status.Kind);
+        Assert.Equal(StatusNotice.DefaultElsewhere, controller.Status.Notice);
+        Assert.Equal(IconState.Problem, controller.Status.Icon);
+        Assert.Equal("Windows sound is not going to VB-CABLE", controller.Status.Summary);
+        Assert.StartsWith("Windows is sending sound to Headphones (Realtek(R) Audio), not VB-CABLE", controller.Status.Detail);
+        Assert.True(_statusChanges > before);
+
+        // And changes it back.
+        _catalogue.Endpoints = Devices.ThreeMonitorRig();
+        controller.Refresh();
+        Assert.Equal(StatusNotice.None, controller.Status.Notice);
+        Assert.Equal("Playing on 3 devices", controller.Status.Summary);
+    }
+
+    [Fact]
+    public void NoDefaultDeviceWarningWhileSwitchedOffOrWithoutADefault()
+    {
+        using SessionController controller = Create();
+        _catalogue.Endpoints = [Devices.Cable(isDefault: false), Devices.Monitor("{m1}"), Devices.Monitor("{m2}"), Devices.Monitor("{m3}")];
+        controller.Apply(Devices.ThreeMonitorConfig(), new AppSettings());
+        _factory.Last.RunAll();
+        Assert.Equal(StatusNotice.None, controller.Status.Notice);
+
+        _catalogue.Endpoints = [Devices.Cable(isDefault: false), Devices.Monitor("{m1}"), Devices.Monitor("{m2}"), Devices.Monitor("{m3}"), Devices.Headphones(isDefault: true)];
+        controller.Apply(Devices.ThreeMonitorConfig(), new AppSettings { Enabled = false });
+        Assert.Equal(StatusNotice.None, controller.Status.Notice);
+        Assert.Equal("Switched off", controller.Status.Summary);
+    }
+
+    [Fact]
+    public void WarnsWhenTheCableSettingIsMissing()
+    {
+        LoopbackSwitch state = LoopbackSwitch.Missing;
+        using var controller = new SessionController(_catalogue, _factory, _log.Add, _clock.Read, () => state);
+        controller.Apply(Devices.ThreeMonitorConfig(), new AppSettings());
+        Assert.Equal(StatusNotice.None, controller.Status.Notice);
+        _factory.Last.RunAll();
+        Assert.Equal(StatusNotice.CableSettingMissing, controller.Status.Notice);
+        Assert.Equal(IconState.Problem, controller.Status.Icon);
+        Assert.Equal("VB-CABLE needs a fix", controller.Status.Summary);
+        Assert.Contains("installer", controller.Status.Detail);
+
+        state = LoopbackSwitch.On;
+        controller.Refresh();
+        Assert.Equal(StatusNotice.None, controller.Status.Notice);
+        Assert.Equal(IconState.Running, controller.Status.Icon);
+    }
+
+    [Fact]
     public void RenamingADeviceDoesNotCountAsAChange()
     {
         var a = SessionPlanner.Build(Devices.ThreeMonitorConfig(), new AppSettings(), Devices.ThreeMonitorRig()).Plan!;

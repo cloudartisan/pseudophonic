@@ -10,9 +10,9 @@ public sealed class ProblemNotifier
     private readonly Func<DateTime> _clock;
     private readonly TimeSpan _persistFor;
     private readonly TimeSpan _minimumGap;
-    private AppStateKind _pendingKind = AppStateKind.Running;
+    private (AppStateKind Kind, StatusNotice Notice) _pending = (AppStateKind.Running, StatusNotice.None);
     private DateTime _pendingSince;
-    private AppStateKind? _lastNotified;
+    private (AppStateKind Kind, StatusNotice Notice)? _lastNotified;
     private DateTime _lastNotifiedAt = DateTime.MinValue;
 
     public ProblemNotifier(Func<DateTime>? clock = null, TimeSpan? persistFor = null, TimeSpan? minimumGap = null)
@@ -38,25 +38,27 @@ public sealed class ProblemNotifier
                 _lastNotified = null;
             }
 
-            _pendingKind = status.Kind;
+            _pending = (status.Kind, StatusNotice.None);
             return null;
         }
 
-        if (status.Kind != _pendingKind)
+        // The same state with a different notice (Windows playing to another device, say) is a different problem.
+        (AppStateKind Kind, StatusNotice Notice) problem = (status.Kind, status.Notice);
+        if (problem != _pending)
         {
-            _pendingKind = status.Kind;
+            _pending = problem;
             _pendingSince = now;
             return null;
         }
 
         if (now - _pendingSince < _persistFor
-            || _lastNotified == status.Kind
+            || _lastNotified == problem
             || now - _lastNotifiedAt < _minimumGap)
         {
             return null;
         }
 
-        _lastNotified = status.Kind;
+        _lastNotified = problem;
         _lastNotifiedAt = now;
         return status.Detail;
     }

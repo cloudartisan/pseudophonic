@@ -129,11 +129,11 @@ public sealed class WizardModel
     /// Takes a fresh list of Windows playback devices. The first list seen decides the starting ticks:
     /// the devices already set up, or failing that everything that looks like a monitor.
     /// </summary>
-    public void UpdateDevices(IReadOnlyList<AudioEndpointInfo> endpoints)
+    public void UpdateDevices(IReadOnlyList<AudioEndpointInfo> endpoints, LoopbackSwitch loopback = LoopbackSwitch.Unknown)
     {
         ArgumentNullException.ThrowIfNull(endpoints);
         _endpoints = endpoints;
-        Cable = SetupChecks.Evaluate(endpoints, _original.SourceDeviceId);
+        Cable = SetupChecks.Evaluate(endpoints, _original.SourceDeviceId, loopback);
         foreach (AudioEndpointInfo endpoint in endpoints)
         {
             _knownNames[endpoint.Id] = endpoint.FriendlyName;

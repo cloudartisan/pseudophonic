@@ -74,7 +74,7 @@ internal sealed class TrayApplication : ApplicationContext, IAppHost
         _deviceDebounce = new Debouncer(TimeSpan.FromMilliseconds(500), () => Post(OnDevicesChanged));
         _catalogue.DevicesChanged += (_, _) => _deviceDebounce.Trigger();
 
-        _controller = new SessionController(_catalogue, new WasapiSessionFactory(), _log.Info);
+        _controller = new SessionController(_catalogue, new WasapiSessionFactory(), _log.Info, readLoopback: LoopbackSwitchReader.Read);
         _controller.StatusChanged += (_, _) => Post(OnStatusChanged);
 
         _autostart = new AutostartManager(new RegistryRunKeyStore(), Environment.ProcessPath ?? Application.ExecutablePath);
@@ -512,7 +512,8 @@ internal sealed class TrayApplication : ApplicationContext, IAppHost
             _settings,
             _controller.Status,
             live != null ? DiagnosticsFormatter.Format(live) : null,
-            _log.ReadTail());
+            _log.ReadTail(),
+            LoopbackSwitchReader.Read());
     }
 
     private void OnUnhandledException(string where, Exception? exception, bool canContinue)

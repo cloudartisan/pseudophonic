@@ -41,6 +41,7 @@ public static class DiagnosticsReport
     /// <param name="status">The app status, when a tray instance is producing the report.</param>
     /// <param name="sessionText">Session diagnostics or a session run log, if any.</param>
     /// <param name="logTail">The end of the log file, if wanted.</param>
+    /// <param name="loopback">The state of the VB-CABLE capture setting in the registry, when it was looked up.</param>
     public static string Build(
         string version,
         AppPaths paths,
@@ -50,7 +51,8 @@ public static class DiagnosticsReport
         AppSettings settings,
         AppStatus? status,
         string? sessionText,
-        string? logTail)
+        string? logTail,
+        LoopbackSwitch? loopback = null)
     {
         ArgumentNullException.ThrowIfNull(paths);
         ArgumentNullException.ThrowIfNull(settings);
@@ -63,6 +65,11 @@ public static class DiagnosticsReport
 
         text.AppendLine("== Playback devices ==");
         text.AppendLine(endpointsText.TrimEnd());
+        if (loopback is { } state)
+        {
+            text.AppendLine(inv, $"VB-CABLE capture setting ({LoopbackSwitchReader.ValueName}): {LoopbackSwitchReader.Describe(state)}");
+        }
+
         text.AppendLine();
 
         text.AppendLine("== Configuration ==");
@@ -147,16 +154,19 @@ public sealed class CliRunner
     private readonly AppPaths _paths;
     private readonly string _version;
     private readonly Func<SessionPlan, TextWriter, SessionDiagnostics>? _runSession;
+    private readonly Func<LoopbackSwitch>? _readLoopback;
 
     /// <param name="openCatalogue">Opens the device catalogue. Only called by the modes that need it.</param>
     /// <param name="paths">Where the config lives.</param>
     /// <param name="version">The version to print.</param>
     /// <param name="runSession">Runs a short session, writing progress to the writer. Null to leave the session run out of reports.</param>
+    /// <param name="readLoopback">Reads the VB-CABLE capture setting. Null to leave it out of reports.</param>
     public CliRunner(
         Func<IAudioDeviceCatalogue> openCatalogue,
         AppPaths paths,
         string version,
-        Func<SessionPlan, TextWriter, SessionDiagnostics>? runSession = null)
+        Func<SessionPlan, TextWriter, SessionDiagnostics>? runSession = null,
+        Func<LoopbackSwitch>? readLoopback = null)
     {
         ArgumentNullException.ThrowIfNull(openCatalogue);
         ArgumentNullException.ThrowIfNull(paths);
@@ -164,6 +174,7 @@ public sealed class CliRunner
         _paths = paths;
         _version = version;
         _runSession = runSession;
+        _readLoopback = readLoopback;
     }
 
     /// <summary>The real thing: Windows devices, the user's config and a three second session run.</summary>
@@ -178,7 +189,8 @@ public sealed class CliRunner
             new SyncEngineFactory(),
             TimeSpan.FromSeconds(3),
             log,
-            plan.Options));
+            plan.Options),
+        LoopbackSwitchReader.Read);
 
     public int Run(CommandLineOptions options, TextWriter output, TextWriter error)
     {
@@ -288,7 +300,7 @@ public sealed class CliRunner
             sessionText = RunSession(config, settings, catalogue);
         }
 
-        return DiagnosticsReport.Build(_version, _paths, endpointsText, config, configError, settings, null, sessionText, null);
+        return DiagnosticsReport.Build(_version, _paths, endpointsText, config, configError, settings, null, sessionText, null, _readLoopback?.Invoke());
     }
 
     private string RunSession(PseudophonicConfig config, AppSettings settings, IAudioDeviceCatalogue catalogue)

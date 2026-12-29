@@ -36,6 +36,18 @@ public enum IconState
     Problem,
 }
 
+/// <summary>Something outside Pseudophonic that stops the sound even though the session itself is healthy.</summary>
+public enum StatusNotice
+{
+    None,
+
+    /// <summary>Windows is playing to some other device, so nothing reaches the source.</summary>
+    DefaultElsewhere,
+
+    /// <summary>The VB-CABLE registry value that capture depends on is missing.</summary>
+    CableSettingMissing,
+}
+
 public sealed record OutputStatus(string Id, string Name, OutputState State);
 
 /// <summary>A snapshot of what Pseudophonic is doing, in a form ready to show.</summary>
@@ -53,7 +65,31 @@ public sealed record AppStatus
     /// <summary>The most recent problem reported by the session, for the status page.</summary>
     public string? LastError { get; init; }
 
+    /// <summary>What to call the source in messages: "VB-CABLE", or the device name when the user chose another source.</summary>
+    public string SourceLabel { get; init; } = "VB-CABLE";
+
+    /// <summary>
+    /// Name of the Windows default playback device when it is present and is not the source.
+    /// Null when the source is the default, or when that is not known.
+    /// </summary>
+    public string? OtherDefaultName { get; init; }
+
+    /// <summary>True when the source is VB-CABLE and the registry value it needs for capture is missing.</summary>
+    public bool CableSettingMissing { get; init; }
+
     public int RunningOutputs => Outputs.Count(o => o.State == OutputState.Running);
+
+    /// <summary>The outside problem to report, if any. Only while playing: other states have their own words.</summary>
+    public StatusNotice Notice => Kind is not (AppStateKind.Running or AppStateKind.Degraded)
+        ? StatusNotice.None
+        : OtherDefaultName != null ? StatusNotice.DefaultElsewhere
+        : CableSettingMissing ? StatusNotice.CableSettingMissing
+        : StatusNotice.None;
+
+    /// <summary>True when the alignment click can be heard: the session is up and no output is still starting.</summary>
+    public bool ReadyForClick => Kind is AppStateKind.Running or AppStateKind.Degraded
+        && RunningOutputs > 0
+        && Outputs.All(o => o.State != OutputState.Stopped);
 
     /// <summary>True when sound is flowing but the source is not 5.1, so nothing can come from the sides or behind.</summary>
     public bool IsStereoSource => SourceChannels is > 0 and < 6 && Kind is AppStateKind.Running or AppStateKind.Degraded;
@@ -62,6 +98,7 @@ public sealed record AppStatus
 
     public IconState Icon => Kind switch
     {
+        AppStateKind.Running when Notice != StatusNotice.None => IconState.Problem,
         AppStateKind.Running or AppStateKind.Starting => IconState.Running,
         AppStateKind.Disabled => IconState.Stopped,
         _ => IconState.Problem,
@@ -73,6 +110,15 @@ public sealed record AppStatus
         get
         {
             string devices = Outputs.Count == 1 ? "1 device" : $"{Outputs.Count} devices";
+            switch (Notice)
+            {
+                case StatusNotice.DefaultElsewhere:
+                    // Kept short for the tooltip. The detail names the device Windows is using.
+                    return SourceLabel == "VB-CABLE" ? "Windows sound is not going to VB-CABLE" : "Windows sound is going somewhere else";
+                case StatusNotice.CableSettingMissing:
+                    return "VB-CABLE needs a fix";
+            }
+
             return Kind switch
             {
                 AppStateKind.Disabled => "Switched off",
@@ -93,6 +139,15 @@ public sealed record AppStatus
     {
         get
         {
+            switch (Notice)
+            {
+                case StatusNotice.DefaultElsewhere:
+                    return $"Windows is sending sound to {OtherDefaultName}, not {SourceLabel}, so Pseudophonic has nothing to play. "
+                        + $"Open the Windows sound settings and make {SourceLabel} the default device.";
+                case StatusNotice.CableSettingMissing:
+                    return SetupChecks.RepairAdvice;
+            }
+
             switch (Kind)
             {
                 case AppStateKind.Disabled:
