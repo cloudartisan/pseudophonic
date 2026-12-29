@@ -5,8 +5,25 @@
     <UseWindowsForms>true</UseWindowsForms>
     <AssemblyName>Panphonic</AssemblyName>
     <RootNamespace>Panphonic.App</RootNamespace>
+    <Product>Panphonic</Product>
+    <AssemblyTitle>Panphonic</AssemblyTitle>
+    <Description>Plays surround sound across the speakers of several monitors.</Description>
+    <ApplicationIcon>Assets\panphonic.ico</ApplicationIcon>
+    <!-- Read by ApplicationConfiguration.Initialize(). PerMonitorV2 keeps the windows sharp on mixed-DPI desks. -->
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <ApplicationVisualStyles>true</ApplicationVisualStyles>
+    <ApplicationUseCompatibleTextRendering>false</ApplicationUseCompatibleTextRendering>
+    <!-- All text is English, so the translated framework resources would only add size. -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The window-free logic is its own project in the Logic folder, so that it can be unit tested anywhere. -->
+    <Compile Remove="Logic\**" />
+    <EmbeddedResource Remove="Logic\**" />
+    <None Remove="Logic\**" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="Logic\Panphonic.App.Logic.csproj" />
     <ProjectReference Include="..\Panphonic.Core\Panphonic.Core.csproj" />
     <ProjectReference Include="..\Panphonic.Audio.Windows\Panphonic.Audio.Windows.csproj" />
   </ItemGroup>
