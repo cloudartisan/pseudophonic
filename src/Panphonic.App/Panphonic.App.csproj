@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <AssemblyName>Panphonic</AssemblyName>
+    <RootNamespace>Panphonic.App</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\Panphonic.Core\Panphonic.Core.csproj" />
+    <ProjectReference Include="..\Panphonic.Audio.Windows\Panphonic.Audio.Windows.csproj" />
+  </ItemGroup>
+</Project>

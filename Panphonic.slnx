@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Panphonic.App/Panphonic.App.csproj" />
+    <Project Path="src/Panphonic.Audio.Windows/Panphonic.Audio.Windows.csproj" />
+    <Project Path="src/Panphonic.Core/Panphonic.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Panphonic.Core.Tests/Panphonic.Core.Tests.csproj" />
+  </Folder>
+</Solution>
