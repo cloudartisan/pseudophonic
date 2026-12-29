@@ -132,36 +132,36 @@ jobs:
             only: volumes,experiments
           - group: notification-lifetime
             only: notification-lifetime
-          # Temporary: several Scream devices streaming at once freeze the runner.
-          # Find out whether several VB-CABLE instances can stand in for them.
-          - group: probe-scream2-long-a
+          # Several Scream devices only work together with the driver's network
+          # sending switched off (see Install-Scream.ps1).
+          - group: session
+            only: volumes,session
+            nonetwork: true
+          - group: volume
+            only: volumes,volume
+            nonetwork: true
+          - group: surround
+            only: volumes,surround
+            nonetwork: true
+          - group: device-loss
+            only: volumes,device-loss
+            nonetwork: true
+          - group: stress
+            only: volumes,stress
+            nonetwork: true
+          # Temporary probes of the same.
+          - group: probe-tones13
             only: probe
-            variant: scream2-long
-            outputs: 2
-          - group: probe-scream2-long-b
+            variant: tones13
+            nonetwork: true
+          - group: probe-tones3-staggered
             only: probe
-            variant: scream2-long
-            outputs: 2
-          - group: probe-vb-mixed-a
+            variant: tones3-staggered
+            nonetwork: true
+          - group: probe-scream3-long
             only: probe
-            variant: vb-mixed
-            outputs: 1
-            cables: 3
-          - group: probe-vb-mixed-b
-            only: probe
-            variant: vb-mixed
-            outputs: 1
-            cables: 3
-          - group: probe-vb-pure-a
-            only: probe
-            variant: vb-pure
-            outputs: 1
-            cables: 4
-          - group: probe-vb-pure-b
-            only: probe
-            variant: vb-pure
-            outputs: 1
-            cables: 4
+            variant: scream3-long
+            nonetwork: true
     defaults:
       run:
         shell: pwsh
@@ -174,7 +174,7 @@ jobs:
       - name: Install Scream virtual output devices
         id: scream
         timeout-minutes: 5
-        run: ./tools/ci/Install-Scream.ps1 -Instances ${{ matrix.outputs || 3 }} -UnicastIPv4 '${{ matrix.unicast }}'
+        run: ./tools/ci/Install-Scream.ps1 -Instances ${{ matrix.outputs || 3 }} -NoNetwork:$${{ matrix.nonetwork || false }}
 
       # The capture source Panphonic reads game audio from.
       - name: Install VB-CABLE

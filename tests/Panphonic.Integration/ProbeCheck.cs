@@ -52,6 +52,9 @@ internal static class ProbeCheck
             case "session3":
                 Session(c, d.Cable, d.Screams.Take(3).ToList());
                 break;
+            case "scream3-long":
+                Session(c, d.Cable, d.Screams.Take(3).ToList(), seconds: 25, record: true);
+                break;
             case "scream2-long":
                 Session(c, d.Cable, [d.Screams[0], d.Screams[1]], seconds: 25, record: true);
                 break;

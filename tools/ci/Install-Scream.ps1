@@ -14,9 +14,13 @@
     NEVER run this on a real machine: it adds a self-signed certificate to the
     machine's trusted root store. The script refuses to run outside GitHub Actions
     unless -Force is given.
-.PARAMETER UnicastIPv4
-    When given, Scream is told to send its network stream to this one address instead of
-    to its multicast group (the driver's UnicastIPv4 option). For experiments.
+.PARAMETER NoNetwork
+    Sets the driver's UseIVSHMEM option. With no IVSHMEM device present (there is none
+    outside a QEMU guest) the driver then discards the audio instead of sending it to
+    the network. This matters with more than one instance: the network path shares one
+    kernel work item between all instances (the static CSaveData::m_pWorkItem in
+    Scream's savedata.cpp), which the first stream to close frees under the others,
+    and the machine then stops dead.
 .PARAMETER Instances
     How many Scream devices to try to create. Whether Scream tolerates more than one
     instance is not known, so the script reports how many appeared instead of assuming.
@@ -25,7 +29,7 @@
 param(
     [ValidateRange(1, 8)][int]$Instances = 3,
     [int]$DevConTimeoutSeconds = 75,
-    [string]$UnicastIPv4 = '',
+    [switch]$NoNetwork,
     [switch]$Force
 )
 
@@ -75,12 +79,11 @@ if ($LASTEXITCODE -ne 0) { throw "signtool failed with exit code $LASTEXITCODE."
 $null = Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\Root
 $null = Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher
 
-if ($UnicastIPv4) {
+$options = 'HKLM:\SYSTEM\CurrentControlSet\Services\Scream\Options'
+if ($NoNetwork) {
     # The driver reads its options when it loads, so they have to be there first.
-    $options = 'HKLM:\SYSTEM\CurrentControlSet\Services\Scream\Options'
     $null = New-Item -Path $options -Force
-    $null = New-ItemProperty -Path $options -Name UnicastIPv4 -Value $UnicastIPv4 -PropertyType String -Force
-    Write-Host "Scream option UnicastIPv4 = $UnicastIPv4"
+    $null = New-ItemProperty -Path $options -Name UseIVSHMEM -Value 2 -PropertyType DWord -Force
 }
 
 # 4. Each "devcon install" creates one more root-enumerated device.
@@ -94,6 +97,12 @@ for ($i = 1; $i -le $Instances; $i++) {
         Write-Warning "Scream instance $i did not install (exit code $($result.ExitCode)). Not trying further instances."
         break
     }
+}
+
+if ($NoNetwork) {
+    $value = (Get-ItemProperty -Path $options -ErrorAction SilentlyContinue).UseIVSHMEM
+    Write-Host "Scream option UseIVSHMEM after the install: '$value'"
+    if ($value -ne 2) { throw 'The UseIVSHMEM option did not survive the driver install.' }
 }
 
 Restart-AudioServices
