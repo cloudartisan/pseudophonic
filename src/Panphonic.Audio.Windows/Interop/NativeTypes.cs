@@ -128,6 +128,13 @@ internal static class HResults
     /// <summary>Internal marker: the stream stopped delivering events although no call failed.</summary>
     public const int PanphonicStreamStalled = unchecked((int)0xA0000001);
 
+    /// <summary>
+    /// True when Initialize refused the buffer size or period it was asked for, which a retry with
+    /// the device's own default buffer can fix.
+    /// </summary>
+    public static bool IsBufferRequestRejected(int hr) => unchecked((uint)hr) is
+        0x80070057 or 0x88890013 or 0x88890016 or 0x88890019 or 0x88890020;
+
     public static string Describe(int hr) => unchecked((uint)hr) switch
     {
         0x80004005 => "E_FAIL",

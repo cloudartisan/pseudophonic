@@ -120,7 +120,7 @@ jobs:
     name: audio integration (experimental)
     runs-on: windows-2022
     continue-on-error: true
-    timeout-minutes: 30
+    timeout-minutes: 55
     defaults:
       run:
         shell: pwsh
@@ -164,14 +164,27 @@ jobs:
           $report | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           exit $code
 
-      # PLACEHOLDER: Panphonic's own end-to-end check goes here once the app exists.
-      # Planned shape:
-      #   1. dotnet publish src/Panphonic.App (as in the "windows" job).
-      #   2. artifacts/publish/Panphonic.exe --diagnose artifacts/diagnose.txt
-      #   3. Fail unless the report shows VB-CABLE as the capture source and the Scream
-      #      endpoints as outputs. Append the report to $env:GITHUB_STEP_SUMMARY.
-      #   4. Later: dotnet test tests/Panphonic.Integration (play a test signal into
-      #      VB-CABLE and check it arrives, in sync, at every output).
-      - name: Panphonic diagnose and integration tests (placeholder)
+      # Panphonic's own end-to-end checks: enumeration, a real session from VB-CABLE to
+      # the three Scream outputs, direction, alignment, volume, 5.1, device loss and
+      # lifetime stress. The runner starts one child process per check, so a crash or a
+      # hang in one check is reported and the rest still run. It writes its result table
+      # to the job summary and exits non-zero when a required check fails.
+      - name: Build the integration runner
         if: ${{ !cancelled() }}
-        run: Write-Host 'Not implemented yet. See the comment above this step in ci.yml.'
+        run: dotnet build tests/Panphonic.Integration -c Release
+
+      - name: Run the audio integration checks
+        if: ${{ !cancelled() }}
+        timeout-minutes: 40
+        run: |
+          & tests/Panphonic.Integration/bin/Release/net10.0-windows/Panphonic.Integration.exe --out artifacts/integration
+          exit $LASTEXITCODE
+
+      - name: Upload diagnostics and captured audio
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: audio-integration
+          path: artifacts/integration/
+          if-no-files-found: warn
+          retention-days: 14

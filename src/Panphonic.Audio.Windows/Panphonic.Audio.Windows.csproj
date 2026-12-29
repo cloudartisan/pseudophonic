@@ -4,6 +4,10 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
+    <!-- The integration runner checks struct layouts and drives the streams directly. -->
+    <InternalsVisibleTo Include="Panphonic.Integration" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\Panphonic.Core\Panphonic.Core.csproj" />
   </ItemGroup>
 </Project>

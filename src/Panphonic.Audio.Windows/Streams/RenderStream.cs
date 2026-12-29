@@ -48,6 +48,14 @@ internal sealed class RenderStream : IDisposable
             }
             long duration = (long)(Math.Max(bufferMs, 1) * 10_000);
             int hr = stream._client.Initialize(Native.ShareModeShared, flags, duration, 0, (nint)(&format), 0);
+            if (HResults.IsBufferRequestRejected(hr))
+            {
+                // Some drivers refuse an explicit buffer size. Ask for the default on a fresh client,
+                // because a client is not reliably reusable after a failed Initialize.
+                Com.Release(ref stream._client);
+                stream._client = Com.ActivateAudioClient(device);
+                hr = stream._client.Initialize(Native.ShareModeShared, flags, 0, 0, (nint)(&format), 0);
+            }
             HResults.Check(hr, $"Initialising the render stream ({sampleRate} Hz, {channels} ch float)");
 
             hr = stream._client.GetBufferSize(out uint bufferFrames);

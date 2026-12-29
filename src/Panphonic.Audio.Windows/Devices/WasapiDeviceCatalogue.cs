@@ -60,9 +60,36 @@ public sealed class WasapiDeviceCatalogue : IAudioDeviceCatalogue
 
     public AudioEndpointInfo? FindVirtualCable()
     {
-        IReadOnlyList<AudioEndpointInfo> all = GetRenderEndpoints();
-        return all.FirstOrDefault(e => e.IsVirtualCable && e.Description.Contains("CABLE Input", StringComparison.OrdinalIgnoreCase))
-            ?? all.FirstOrDefault(e => e.IsVirtualCable);
+        // OrderBy is stable, so equally ranked cables keep the order Windows lists them in.
+        return GetRenderEndpoints()
+            .Where(e => e.IsVirtualCable)
+            .OrderBy(e => VirtualCableRank(e.FriendlyName, e.Description))
+            .FirstOrDefault();
+    }
+
+    /// <summary>
+    /// Orders virtual cable endpoints by how well they suit Panphonic; lower is better.
+    /// The plain VB-CABLE playback endpoint is the one whose speaker configuration can be set to 5.1.
+    /// Older drivers call it "CABLE Input"; driver pack 45 and later call it "Speakers" and add a
+    /// second, fixed-format endpoint named "CABLE In 16 Ch", which is never the right choice.
+    /// </summary>
+    public static int VirtualCableRank(string friendlyName, string description)
+    {
+        if (friendlyName.Contains("16 Ch", StringComparison.OrdinalIgnoreCase)
+            || description.Contains("16 Ch", StringComparison.OrdinalIgnoreCase))
+        {
+            return 3;
+        }
+        if (description.Contains("CABLE Input", StringComparison.OrdinalIgnoreCase))
+        {
+            return 0;
+        }
+        if (friendlyName.Contains("VB-Audio Virtual Cable", StringComparison.OrdinalIgnoreCase))
+        {
+            return 1;
+        }
+        // Other VB-Audio cables (Cable A, Cable B, Hi-Fi Cable) work too, but only as a fallback.
+        return 2;
     }
 
     /// <summary>True when the names identify a VB-Audio virtual cable playback endpoint.</summary>

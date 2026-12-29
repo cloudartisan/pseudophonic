@@ -79,17 +79,23 @@ internal sealed class LoopbackStream : IDisposable
             {
                 flags |= Native.StreamFlagsEventCallback;
             }
-            const long Duration = 2_000_000; // 200 ms of capture buffer.
-            if (MixFormat.IsFloat32)
+            WaveFormatExtensible floatFormat = AudioFormat.BuildFloat(MixFormat.SampleRate, MixFormat.Channels, MixFormat.ChannelMask);
+            nint formatPointer = mixPointer;
+            if (!MixFormat.IsFloat32)
             {
-                // The usual case: capture exactly what the audio engine mixes.
-                hr = _client.Initialize(Native.ShareModeShared, flags, Duration, 0, mixPointer, 0);
-            }
-            else
-            {
-                WaveFormatExtensible format = AudioFormat.BuildFloat(MixFormat.SampleRate, MixFormat.Channels, MixFormat.ChannelMask);
+                // Rare: the engine mixes in an integer format. Ask Windows to convert to float.
+                formatPointer = (nint)(&floatFormat);
                 flags |= Native.StreamFlagsAutoConvertPcm | Native.StreamFlagsSrcDefaultQuality;
-                hr = _client.Initialize(Native.ShareModeShared, flags, Duration, 0, (nint)(&format), 0);
+            }
+            const long Duration = 2_000_000; // 200 ms of capture buffer.
+            hr = _client.Initialize(Native.ShareModeShared, flags, Duration, 0, formatPointer, 0);
+            if (HResults.IsBufferRequestRejected(hr))
+            {
+                // Some drivers refuse an explicit buffer size. Ask for the default on a fresh client,
+                // because a client is not reliably reusable after a failed Initialize.
+                Com.Release(ref _client);
+                _client = Com.ActivateAudioClient(device);
+                hr = _client.Initialize(Native.ShareModeShared, flags, 0, 0, formatPointer, 0);
             }
             HResults.Check(hr, $"Initialising loopback capture ({MixFormat})");
         }
