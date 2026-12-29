@@ -72,7 +72,7 @@ $null = Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\
 $null = Import-Certificate -FilePath $cer -CertStoreLocation Cert:\LocalMachine\TrustedPublisher
 
 # 4. Each "devcon install" creates one more root-enumerated device.
-$before = (Get-ScreamDevices).Count
+$before = @(Get-ScreamDevices).Count
 for ($i = 1; $i -le $Instances; $i++) {
     Write-Host "::group::devcon install Scream, instance $i of $Instances"
     $result = Invoke-WithTimeout -FilePath $devcon -ArgumentList @('install', $inf, '*Scream') -TimeoutSeconds $DevConTimeoutSeconds
@@ -86,7 +86,7 @@ for ($i = 1; $i -le $Instances; $i++) {
 
 Restart-AudioServices
 
-$devices = Get-ScreamDevices
+$devices = @(Get-ScreamDevices)
 $devices | Format-Table -AutoSize Status, FriendlyName, InstanceId | Out-String | Write-Host
 $added = $devices.Count - $before
 $healthy = @($devices | Where-Object Status -eq 'OK').Count

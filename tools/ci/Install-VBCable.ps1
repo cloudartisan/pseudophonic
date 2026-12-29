@@ -43,7 +43,7 @@ function Install-Driver {
     param([string]$Inf)
     Write-Host "Installing $Inf"
     $result = Invoke-WithTimeout -FilePath $devcon -ArgumentList @('install', $Inf, $hardwareId) -TimeoutSeconds $DevConTimeoutSeconds
-    $devices = Get-VbCableDevices
+    $devices = @(Get-VbCableDevices)
     $devices | Format-Table -AutoSize Status, FriendlyName, InstanceId | Out-String | Write-Host
     (-not $result.TimedOut) -and ($devices.Count -gt 0) -and -not ($devices | Where-Object Status -ne 'OK')
 }
