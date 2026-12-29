@@ -148,7 +148,10 @@ jobs:
         timeout-minutes: 5
         run: ./tools/ci/Install-Scream.ps1 -Instances 3 -NoNetwork
 
-      # The capture source Pseudophonic reads game audio from.
+      # The capture source Pseudophonic reads game audio from. The script also sets the
+      # driver's loopback registry value. An experiment on this runner (win10 driver)
+      # showed that a loopback capture of VB-CABLE is silent when the value is absent
+      # or 0 and works when it is 1, which is why the real installer writes it too.
       - name: Install VB-CABLE
         id: vbcable
         if: ${{ !cancelled() }}
@@ -222,13 +225,6 @@ jobs:
           if ($diagnoseCode -ne 0) { throw "--diagnose exited with code $diagnoseCode." }
           if (-not (Test-Path -LiteralPath $report) -or (Get-Item -LiteralPath $report).Length -eq 0) { throw '--diagnose did not write its report.' }
           if (-not ($devices -join "`n").Contains('Scream')) { throw '--list-devices did not list the Scream devices.' }
-
-      # TEMPORARY EXPERIMENT. Remove once the answer is known.
-      - name: 'Experiment: does the VB-CABLE loopback registry value matter?'
-        if: ${{ !cancelled() && matrix.group == 'devices' }}
-        continue-on-error: true
-        timeout-minutes: 6
-        run: ./tools/ci/Experiment-LoopbackValue.ps1 -Runner tests/Pseudophonic.Integration/bin/Release/net10.0-windows/Pseudophonic.Integration.exe -OutDir artifacts/integration/loopback-experiment
 
       - name: Upload diagnostics and captured audio
         if: ${{ !cancelled() }}

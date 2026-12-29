@@ -175,8 +175,10 @@ begin
 end;
 
 // VB-CABLE only lets other programs listen to what it is playing (WASAPI
-// loopback, which is how Pseudophonic captures) when this value is set. VB-Audio's
-// own setup program does not write it. It is written to the 64-bit view, which is
+// loopback, which is how Pseudophonic captures) when this value is set: on a CI
+// runner with the Windows 10 driver, the capture was silent with the value absent
+// or 0 and worked with 1. Whether VB-Audio's own setup program writes it has not
+// been checked, so Setup makes sure. It is written to the 64-bit view, which is
 // the one the driver reads, and it is left in place on uninstall: it belongs to
 // VB-CABLE and does no harm there.
 procedure EnableVbCableLoopback;

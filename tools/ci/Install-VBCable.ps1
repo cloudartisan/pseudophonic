@@ -56,6 +56,8 @@ Save-VerifiedDownload -Uri $script:VbCableZipUrl -Sha256 $script:VbCableZipSha25
 Expand-Archive -LiteralPath $zip -DestinationPath $dir -Force
 
 # Without this value, WASAPI loopback recordings of the Windows 10 driver are silent.
+# Confirmed on a windows-2022 runner: absent or 0 gives silence, 1 gives sound. The
+# real installer writes the same value (EnableVbCableLoopback in installer/pseudophonic.iss).
 & reg.exe add 'HKLM\SOFTWARE\VB-Audio\Cable' /v VBAudioCableWDM_LoopBack /t REG_DWORD /d 1 /f | Out-Host
 
 $driver = 'win10'
